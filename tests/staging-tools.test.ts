@@ -32,7 +32,6 @@ test("anonymize: no address, name, session, key, code or written text survives; 
     await tx`INSERT INTO users (id, email, password_hash, display_name, locale) VALUES (${u}, ${`real.person.${T}@gmail.com`}, 'x', 'Real Person', 'zh-CN')`;
     await tx`INSERT INTO sessions (id, user_id, expires_at) VALUES (${`s-${T}`}, ${u}, now() + interval '1 day')`;
     await tx`INSERT INTO user_provider_keys (user_id, key_ciphertext, key_last4) VALUES (${u}, '\\x00', '1234')`;
-    await tx`INSERT INTO mp_identities (openid, user_id, bound_at) VALUES (${`oReal${T}`}, ${u}, now())`;
     await tx`INSERT INTO admin_users (email, display_name, feishu_union_id) VALUES (${`boss.${T}@company.cn`}, 'Boss', ${`on_${T}`})`;
     await tx`INSERT INTO feedback (content, email, source_hash) VALUES (${`my phone is 138-${T}`}, ${`fb.${T}@qq.com`}, 'h')`;
     await tx`INSERT INTO assistant_turns (user_id, user_text, reply_text) VALUES (${u}, '跟踪我前公司的裁员', '好的')`;
@@ -50,8 +49,8 @@ test("anonymize: no address, name, session, key, code or written text survives; 
     const dump = JSON.stringify(await tx`
       SELECT (SELECT json_agg(a) FROM admin_users a) AS admins, (SELECT json_agg(f) FROM feedback f) AS feedback,
              (SELECT json_agg(t) FROM assistant_turns t) AS turns, (SELECT json_agg(l) FROM audit_log l) AS audit,
-             (SELECT json_agg(s) FROM settings s WHERE key = ${`scrub.${T}`}) AS settings, (SELECT json_agg(m) FROM mp_identities m) AS mp`);
-    for (const secret of [`real.person.${T}`, `boss.${T}`, `on_${T}`, `fb.${T}`, `ops.${T}`, `oReal${T}`, `138-${T}`, "裁员", "Real Person"]) {
+             (SELECT json_agg(s) FROM settings s WHERE key = ${`scrub.${T}`}) AS settings`);
+    for (const secret of [`real.person.${T}`, `boss.${T}`, `on_${T}`, `fb.${T}`, `ops.${T}`, `138-${T}`, "裁员", "Real Person"]) {
       assert.ok(!dump.includes(secret), `${secret} survived`);
     }
     throw new Rollback(); // the shared test database keeps its rows

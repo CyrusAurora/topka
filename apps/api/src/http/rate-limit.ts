@@ -21,6 +21,8 @@ export const LIMITS = {
   image: { max: 900, timeWindow: minute },
   /** A reader's discovery lead: stored and checked against saved observations, never fetched. */
   lead: { max: 30, timeWindow: minute },
+  /** Anonymous feedback: a screenshot upload is expensive, and the body is already size-limited. */
+  feedback: { max: 20, timeWindow: minute },
 } as const;
 
 /** What a refused request carries to the error handler: the seconds until the window frees. */

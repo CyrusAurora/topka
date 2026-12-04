@@ -4,6 +4,7 @@
 import { tag } from "./setup.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync } from "node:fs";
+import { utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -11,6 +12,7 @@ import { config } from "@topka/backend/config";
 import { closeDb, sql } from "@topka/backend/db";
 import { forwardFeedbackToFeishu } from "@topka/backend/notify/feishu";
 import { forwardPendingFeedback, submitFeedback } from "@topka/backend/operations/feedback";
+import { dailyRetention } from "@topka/backend/operations/retention";
 
 const T = tag();
 config.dataDir = mkdtempSync(path.join(tmpdir(), "topka-feedback-"));
@@ -94,6 +96,17 @@ test("a screenshot that cannot be uploaded for a day is dropped, and the text st
   assert.deepEqual({ ...(await state(id)) }, { forwarded: true, forward_error: null, screenshot_key: "gone:upload" });
   assert.ok(!existsSync(file), "no copy of the screenshot is kept");
   assert.ok(JSON.stringify(sentFor(id)?.content).includes("截图未能上传"), "the chat is told the screenshot is missing");
+});
+
+test("retention deletes a screenshot older than 30 days and marks its feedback as expired", async () => {
+  const { id, file } = await submit();
+  const old = new Date(Date.now() - 31 * 86400_000);
+  await utimes(file, old, old);
+  await olderBy(id, "31 days");
+  const out = await dailyRetention();
+  assert.ok(out.deletedFeedbackScreenshots >= 1, JSON.stringify(out));
+  assert.ok(!existsSync(file), "the old screenshot is gone");
+  assert.equal((await state(id)).screenshot_key, "gone:expired");
 });
 
 test("imported feedback that was never forwarded is not sent now", async () => {

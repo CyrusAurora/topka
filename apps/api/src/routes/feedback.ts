@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { FeedbackRejected, submitFeedback, type FeedbackInput } from "@topka/backend/operations/feedback";
 import { sendProblem } from "../http/respond.ts";
+import { LIMITS } from "../http/rate-limit.ts";
 
 type FeedbackBody = Pick<FeedbackInput, "content" | "email" | "pageUrl" | "screenshot">;
 
@@ -35,7 +36,7 @@ async function readBody(raw: unknown, contentType: string): Promise<FeedbackBody
 export function registerFeedback(app: FastifyInstance) {
   // Bounded by the same request limit as JSON; native multipart parsing avoids base64 on the wire.
   app.addContentTypeParser("multipart/form-data", { parseAs: "buffer" }, (_req, body, done) => done(null, body));
-  app.post("/api/site/feedback", { bodyLimit: 12 * 1024 * 1024 }, async (req, reply) => {
+  app.post("/api/site/feedback", { bodyLimit: 12 * 1024 * 1024, config: { rateLimit: LIMITS.feedback } }, async (req, reply) => {
     try {
       const body = await readBody(req.body, String(req.headers["content-type"] ?? ""));
       const ip = String(req.headers["x-real-ip"] ?? req.ip ?? "");

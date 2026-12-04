@@ -4,12 +4,12 @@
 
 # Topka
 
-<img src="docs/assets/screenshot-today.png" alt="Topka Today page: No. 003, three 【示例】 cards" width="100%">
+<img src="docs/assets/screenshot-today.png" alt="Topka Today page: No. 003, three [Example] cards" width="100%">
 
 > *"Only what changed. If nothing clears the bar, that day's issue is shorter, or empty. Never padded."*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.1-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.2-blue)](CHANGELOG.md)
 [![Self-hosted](https://img.shields.io/badge/self--hosted-Docker%20Compose-2496ED?logo=docker&logoColor=white)](#quick-start)
 [![BYOK](https://img.shields.io/badge/BYOK-bring%20your%20own%20key-6f42c1)](#real-sources-and-a-model)
 
@@ -20,7 +20,7 @@
 <!-- doc-test: run quickstart; timeout 1800 -->
 ```bash
 git clone https://github.com/CyrusAurora/topka.git && cd topka
-docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
+docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo --locale en
 docker compose up -d --build
 ```
 
@@ -68,12 +68,12 @@ You need Docker Compose v2, `git` and about 3 GB of disk; 2 cores and 4 GB of RA
 <!-- doc-test: skip the quick start block above runs these same commands -->
 ```bash
 git clone https://github.com/CyrusAurora/topka.git && cd topka
-docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
+docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo --locale en
 ```
 
 It prints the site address, the admin password and the demo account's password; all three are in `.env`. If port 3000 is taken, it picks a free port; use the address it prints.
 
-If it fails with `Cannot find module '/app/scripts/init-env.ts'` (Docker cannot see this folder), run `node scripts/init-env.ts --demo` with Node ≥ 24 instead.
+If it fails with `Cannot find module '/app/scripts/init-env.ts'` (Docker cannot see this folder), run `node scripts/init-env.ts --demo --locale en` with Node ≥ 24 instead.
 
 **2. Start**
 
@@ -103,7 +103,7 @@ setup-1  | demo: password demo-1be4ef872d6d (from DEMO_PASSWORD)
 
 Open the address from step 1 with `/login` (by default <http://localhost:3000/login>) and sign in as `demo@example.com` with `DEMO_PASSWORD` from `.env`. You get:
 
-- Today: No. 003, three 【示例】 cards
+- Today: No. 003, three [Example] cards
 - Archive: the two issues before it
 - Chat: say what to watch, answer two or three questions, confirm, and the project exists
 - The admin at `/admin`, password `ADMIN_PASSWORD` in `.env`
@@ -186,7 +186,7 @@ Diagrams: [docs/architecture.md](docs/architecture.md).
 |---|---|
 | `required variable POSTGRES_PASSWORD is missing a value` | Run `init-env` (step 1) |
 | `failed to bind host port 127.0.0.1:3000/tcp: address already in use` or `Bind for …:3000 failed: port is already allocated` | Set `PORT=127.0.0.1:3300` in `.env`, then `docker compose up -d` |
-| `Cannot find module '/app/scripts/init-env.ts'` | Docker cannot see this folder. Use Node ≥ 24 on the machine: `node scripts/init-env.ts --demo` |
+| `Cannot find module '/app/scripts/init-env.ts'` | Docker cannot see this folder. Use Node ≥ 24 on the machine: `node scripts/init-env.ts --demo --locale en` |
 | `curl …/api/health` answers, but not as Topka | Use `curl -s "http://$(docker compose port web 3000)/api/health"` |
 | No `demo:` lines in `logs setup` | Set `DEMO_SEED=true` in `.env`, then `docker compose up -d` |
 | Forgot the demo password | It is `DEMO_PASSWORD` in `.env`; after changing it, `docker compose up -d` |

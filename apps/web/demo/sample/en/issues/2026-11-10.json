@@ -60,7 +60,7 @@
     "title_a": "ForPC force control:",
     "title_b": "pushing a 30 kg shopping cart",
     "core_a": "Force-aware control without force sensors,",
-    "core_b": "transferred straight to a real G1.",
+    "core_b": "transferred straight to a real G1, cutting setup cost.",
     "summary": "ForPC is a force-aware whole-body control framework. Two-stage reinforcement learning lets a robot push a cart with no external force sensor. In simulation velocity error drops 68.2% against the baseline; on a real Unitree G1 the policy pushes a 30 kg cart at 0.5 m/s.",
     "tag": "whole-body control",
     "source": "arXiv",

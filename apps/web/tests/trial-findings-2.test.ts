@@ -29,7 +29,7 @@ function deleteCard(before: { target: string; purpose: string } | null, status =
 async function chatWith(locale: "en" | "zh-CN", cards: unknown[]) {
   const messagesBody = cards.flatMap((card, i) => [
     { role: "user", text: "Delete the humanoid robots project", clientId: `c${i}`, createdAt: 1 + i * 2 },
-    { role: "assistant", text: "Demo model: I put the proposal below together by fixed rules.", turnStatus: "done", replyTo: `c${i}`, createdAt: 2 + i * 2, card },
+    { role: "assistant", text: "Here is the proposal. Nothing changes until you confirm.", turnStatus: "done", replyTo: `c${i}`, createdAt: 2 + i * 2, card },
   ]);
   const stub = stubFetch((url, init) => {
     if (url.startsWith("/api/me/chat") && (!init?.method || init.method === "GET")) return { body: { messages: messagesBody } };
@@ -44,15 +44,15 @@ async function chatWith(locale: "en" | "zh-CN", cards: unknown[]) {
 }
 
 test("G4/G5 an applied delete card keeps its project name, and its warning is in the page's language", async () => {
-  const page = await chatWith("en", [deleteCard({ target: "humanoid robots", purpose: "What important changes will happen in humanoid robots?" })]);
+  const page = await chatWith("en", [deleteCard({ target: "humanoid robots", purpose: "What's next for humanoid robots?" })]);
   const text = page.container.textContent ?? "";
   assert.ok(text.includes("Delete 'humanoid robots'"), text);
-  assert.ok(text.includes("What important changes will happen in humanoid robots?"), "the target line is not '—'");
+  assert.ok(text.includes("What's next for humanoid robots?"), "the target line is not '—'");
   assert.ok(text.includes(messages("en").chat.deleteWarning), "the English warning");
   assert.doesNotMatch(text, CJK, "no Chinese in the English chat");
   await page.teardown();
 
-  const zh = await chatWith("zh-CN", [deleteCard({ target: "人形机器人", purpose: "人形机器人接下来会有哪些重要变化？" })]);
+  const zh = await chatWith("zh-CN", [deleteCard({ target: "人形机器人", purpose: "接下来，人形机器人会有哪些重要变化？" })]);
   assert.ok((zh.container.textContent ?? "").includes(messages("zh-CN").chat.deleteWarning));
   await zh.teardown();
 });

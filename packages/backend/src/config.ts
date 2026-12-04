@@ -89,6 +89,8 @@ export const config = {
    */
   bridgeHosts: new Set((env.BRIDGE_HOSTS ?? "rsshub:1200").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean)),
   imgProxyRequireSig: bool("IMG_PROXY_REQUIRE_SIG", true),
+  /** Screenshots accepted per 24 hours across the whole instance; text-only feedback is not capped. */
+  feedbackScreenshotsPerDay: int("FEEDBACK_SCREENSHOTS_PER_DAY", 100),
   /** Optional directory of per-group dotenv files (models.env, collectors.env, …); normally everything is in .env. */
   credentialsDir: projectEnv("CREDENTIALS_DIR") || null,
   dataDir: projectEnv("DATA_DIR") || path.join(REPO_ROOT, ".data"),

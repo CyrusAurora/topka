@@ -110,6 +110,20 @@ test("the feed carries only the reader's own ready issues, newest first, linking
   assert.ok(!xml.includes(me.id), "the user id is not in the feed");
 });
 
+test("the feed chrome follows the reader's language: English titles, Original, Open this issue, xml:lang", async () => {
+  const me = await reader();
+  await sql`UPDATE users SET locale = 'en' WHERE id = ${me.id}`;
+  await issueFor(me.id, "2026-10-20", { copy: true, fixedAgoMs: 9 * 86400_000 });
+  const token = await rotateIssueFeed(me.id);
+  const xml = await issueFeedXml(me.id, token);
+  assert.match(xml, /<feed [^>]*xml:lang="en"/);
+  assert.ok(xml.includes("Topka · My Today"), xml);
+  assert.ok(xml.includes("No. 1 · Oct 20, 2026 · today&apos;s 3"), xml);
+  assert.ok(xml.includes("&gt;Original&lt;/a&gt;"), xml);
+  assert.ok(xml.includes("Open this issue on Topka"), xml);
+  for (const chinese of ["我的今日", "今天的", "打开这一期", "&gt;原文&lt;/a&gt;"]) assert.ok(!xml.includes(chinese), `${chinese} is not in an English feed`);
+});
+
 test("over HTTP: the settings door needs the session; the feed answers by token only", async () => {
   const me = await reader();
   await issueFor(me.id, "2026-10-18", { copy: true, fixedAgoMs: 11 * 86400_000 });

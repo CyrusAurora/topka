@@ -33,6 +33,17 @@ const run = promisify(execFile);
 const CJK = /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/;
 const read = (f: string) => readFileSync(path.join(ROOT, f), "utf8");
 
+/** A free loopback port: bind port 0, read the port, close. */
+const freePort = () => new Promise<number>((resolve, reject) => {
+  const s = createServer();
+  s.once("error", reject);
+  s.listen(0, "127.0.0.1", () => {
+    const address = s.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    s.close(() => resolve(port));
+  });
+});
+
 after(async () => {
   await sql`DELETE FROM source_packs WHERE id = ${`trial-${T}`}`;
   await stopBoss();
@@ -125,7 +136,8 @@ for (const locale of ["zh-CN", "en"] as const) {
         replies.push(r.reply);
         if (r.card) card = r.card as { id: string };
       }
-      assert.match(replies[0]!, en ? /Demo model/ : /演示模型/, "the first answer says it is the demo model");
+      assert.equal(replies[0], en ? "Which kind of change matters most to you?" : "你最想看它哪方面的变化？", "the first answer is the first question");
+      for (const r of replies) assert.doesNotMatch(r, en ? /Demo model:/ : /演示模型：/, "no self-explanation prefix");
       assert.ok(card, "the last turn shows a tracking card");
       if (en) for (const r of replies) assert.doesNotMatch(r, CJK, `English reader gets English: ${r}`);
       const done = await confirmProposal(user, card!.id);
@@ -227,17 +239,18 @@ test("F3 init-env runs in a fresh clone before npm ci, writes PORT once and prin
     cpSync(path.join(ROOT, ".env.example"), path.join(dir, ".env.example"));
     assert.ok(!existsSync(path.join(dir, "node_modules")));
     const env = { PATH: process.env.PATH! };
-    const r = await run(process.execPath, ["scripts/init-env.ts", "--demo", "--port", "127.0.0.1:3300"], { cwd: dir, env });
-    assert.match(r.stdout, /网站地址：http:\/\/localhost:3300/);
+    const port = await freePort();
+    const r = await run(process.execPath, ["scripts/init-env.ts", "--demo", "--port", `127.0.0.1:${port}`], { cwd: dir, env });
+    assert.match(r.stdout, new RegExp(`网站地址：http://localhost:${port}`));
     const text = readFileSync(path.join(dir, ".env"), "utf8");
-    assert.deepEqual(text.match(/^PORT=.*$/gm), ["PORT=127.0.0.1:3300"]);
+    assert.deepEqual(text.match(/^PORT=.*$/gm), [`PORT=127.0.0.1:${port}`]);
     assert.match(text, /^DEMO_SEED=true$/m);
     assert.doesNotMatch(text, /^SITE_URL=/m, "no second place that could disagree with PORT");
     const again = await run(process.execPath, ["scripts/init-env.ts"], { cwd: dir, env }).catch((e: { code: number; stderr: string }) => e);
     assert.equal((again as { code: number }).code, 1);
     assert.match((again as { stderr: string }).stderr, /密码和密钥保持不变/);
     rmSync(path.join(dir, ".env"));
-    // Without --port a taken default moves to a free port (and says so); a taken --port is refused.
+    // A taken --port is refused.
     const busy = createServer();
     await new Promise<void>((r) => busy.listen(0, "127.0.0.1", r));
     const taken = (busy.address() as { port: number }).port;
@@ -249,17 +262,24 @@ test("F3 init-env runs in a fresh clone before npm ci, writes PORT once and prin
     } finally {
       busy.close();
     }
-    const free3000 = await new Promise<boolean>((resolve) => {
-      const s = createServer().once("error", () => resolve(false));
-      s.listen(3000, "127.0.0.1", () => s.close(() => resolve(true)));
-    });
+    // Without --port the default from .env.example is used; a taken default moves to a free port.
+    const defaultPort = await freePort();
+    const example = path.join(dir, ".env.example");
+    writeFileSync(example, readFileSync(example, "utf8").replace(/^PORT=.*$/m, `PORT=127.0.0.1:${defaultPort}`));
     const en = await run(process.execPath, ["scripts/init-env.ts", "--locale", "en"], { cwd: dir, env });
-    if (free3000) assert.match(en.stdout, /Site address: http:\/\/localhost:3000/);
-    else {
-      const moved = /Port 3000 is in use; using (\d+)\./.exec(en.stdout);
-      assert.ok(moved, en.stdout);
-      assert.match(en.stdout, new RegExp(`Site address: http://localhost:${moved[1]}`));
+    assert.match(en.stdout, new RegExp(`Site address: http://localhost:${defaultPort}`));
+    assert.match(readFileSync(path.join(dir, ".env"), "utf8"), new RegExp(`^PORT=127\\.0\\.0\\.1:${defaultPort}$`, "m"));
+    rmSync(path.join(dir, ".env"));
+    const held = createServer();
+    await new Promise<void>((r) => held.listen(defaultPort, "127.0.0.1", r));
+    try {
+      const movedRun = await run(process.execPath, ["scripts/init-env.ts", "--locale", "en"], { cwd: dir, env });
+      const moved = new RegExp(`Port ${defaultPort} is in use; using (\\d+)\\.`).exec(movedRun.stdout);
+      assert.ok(moved, movedRun.stdout);
+      assert.match(movedRun.stdout, new RegExp(`Site address: http://localhost:${moved[1]}`));
       assert.match(readFileSync(path.join(dir, ".env"), "utf8"), new RegExp(`^PORT=127\\.0\\.0\\.1:${moved[1]}$`, "m"));
+    } finally {
+      held.close();
     }
     assert.match(readFileSync(path.join(dir, ".env"), "utf8"), /^SITE_LOCALE=en$/m);
   } finally {

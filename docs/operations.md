@@ -65,6 +65,10 @@ cannot be pointed at production by mistake. It:
 It prints counts only. Articles, sources, projects, issues and settings stay as they are: staging is
 there to show the product with real content.
 
+Feedback screenshots are kept for at most 30 days: daily retention deletes older files and marks
+their rows `gone:expired`. The API stores at most `FEEDBACK_SCREENSHOTS_PER_DAY` (default 100)
+screenshots per instance per 24 hours; text-only feedback is not capped.
+
 ## Releases and rollback
 
 Each deploy is a release: one directory per commit (dependencies installed, web built), and a

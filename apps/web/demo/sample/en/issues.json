@@ -4,7 +4,7 @@
    "date": "2026-11-24",
    "no": 6,
    "titles": [
-    "GlobalFoundries becomes Atlas's first customer outside cars",
+    "GlobalFoundries becomes Atlas's first trial customer outside cars",
     "Ego2Sim2Humanoid trains a VLA on smart-glasses video",
     "QTOP improves motion tracking: 10% more sample-efficient than baselines"
    ]
@@ -40,7 +40,7 @@
    "no": 2,
    "titles": [
     "REPAIR distils RL experts: 100% success on real tasks",
-    "VLALagBench: 100 ms of lag nearly halves moving-target success",
+    "VLALagBench: VLA latency, 100 ms of lag nearly halves moving-target success",
     "LiberAI releases Liber-0, pretrained on 2.2M hours of human experience"
    ]
   },

@@ -158,6 +158,21 @@ test("legacy public paths redirect 301 to the on-scope pages", async () => {
   }
 });
 
+test("the page, a static asset and a proxied api call carry the security headers", async () => {
+  const page = await fetch(`${WEB}/`);
+  const html = await page.text();
+  const asset = /\/assets\/[^"'\s>]+\.js/.exec(html)?.[0];
+  assert.ok(asset, "the page links a built asset");
+  const responses = [page, await fetch(`${WEB}${asset}`), await fetch(`${WEB}/api/health`)];
+  for (const r of responses) {
+    assert.equal(r.headers.get("x-frame-options"), "DENY");
+    assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(r.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+    assert.equal(r.headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=()");
+    assert.equal(r.headers.get("content-security-policy"), "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
+  }
+});
+
 test("home is 今日: signed out it offers login and register, no legacy nav", async () => {
   const page = await fresh();
   // The server renders 今日 in its loading state; the signed-out doors appear only once the page has

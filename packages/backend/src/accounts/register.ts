@@ -1,7 +1,10 @@
 // The registration use case (master design D6/J1, final decision 2026-10-27: open registration + BYOK).
 // An email and a password become an active user with a live session. REGISTRATION_MODE picks the door:
-// "open" (the default, for self-hosting too) needs no invite; "invite" keeps the invite-code gate.
-// Every refusal is typed, and a refused registration consumes neither the invite nor the address.
+// "open" needs no invite; "invite" keeps the invite-code gate. Unset means invite behind a public https
+// address and open on localhost; an explicit value always wins. Every refusal is typed, and a refused
+// registration consumes neither the invite nor the address.
+import { isPublicHttpsSite } from "@topka/contracts/address";
+import { SITE } from "@topka/industry/site";
 import { sql, type Sql } from "../db.ts";
 import { newUuid } from "../lib/ids.ts";
 import { consumeInvite, inviteConsumable } from "./invite.ts";
@@ -20,11 +23,13 @@ export class RegisterRejected extends Error {
 
 export type RegistrationMode = "open" | "invite";
 
-/** REGISTRATION_MODE, read at call time: unset or "open" is open; "invite" (or any other value, so a
- * typo fails closed) keeps the invite gate. */
+/** REGISTRATION_MODE, read at call time. An explicit "open" or "invite" wins (any other value fails
+ * closed to invite). Unset means invite behind a public https address, open on localhost. */
 export function registrationMode(env: NodeJS.ProcessEnv = process.env): RegistrationMode {
   const v = (env.REGISTRATION_MODE ?? "").trim().toLowerCase();
-  return v === "" || v === "open" ? "open" : "invite";
+  if (v === "open") return "open";
+  if (v !== "") return "invite";
+  return isPublicHttpsSite(env, SITE.defaultUrl) ? "invite" : "open";
 }
 
 /** A plain address shape; deliverability is the email-verification step's business, not ours. */

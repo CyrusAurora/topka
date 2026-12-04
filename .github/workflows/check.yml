@@ -100,7 +100,7 @@ jobs:
           node scripts/check-demo.ts --serve apps/web/build-demo --base /topka/
       - name: Install gitleaks
         uses: ./.github/actions/install-gitleaks
-      # The publication gate: export + scan, the exported tree on its own, secret scan, private overlay.
+      # The publication gate: export + scan, the exported tree on its own, secret scan, optional local overlay.
       - name: OSS gate
         env:
           OSS_DEST: ${{ runner.temp }}/topka-export
@@ -114,7 +114,7 @@ jobs:
         if: failure()
         run: tail -n 60 "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/web.log" 2>/dev/null || true
 
-  # The public tree, not this repo: export it (fresh history, scanned), then follow its README quickstart.
+  # The exported tree, not this repo: export it (fresh history, scanned), then follow its README quickstart.
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -135,7 +135,7 @@ jobs:
       - name: Configure a throwaway site (README quickstart, Node in a container)
         working-directory: ${{ runner.temp }}/topka
         run: |
-          test ! -e docker-compose.override.yml   # the maintainer override must not ship
+          test ! -e docker-compose.override.yml   # no compose override ships
           docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim \
             node scripts/init-env.ts --demo
           grep -Eq '^KEY_ENCRYPTION_SECRET=[0-9a-f]{64}$' .env

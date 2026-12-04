@@ -317,10 +317,15 @@ test("requireProjectOwner answers typed not-found for unknown projects", async (
   assert.deepEqual(await requireProjectOwner("u1", "p1"), { kind: "not-found" });
 });
 
-test("REGISTRATION_MODE: unset or open needs no invite; invite (or a typo) keeps the gate", () => {
+test("REGISTRATION_MODE: unset means open on localhost and invite behind public https; an explicit value wins", () => {
   assert.equal(registrationMode({}), "open");
+  assert.equal(registrationMode({ SITE_URL: "http://localhost:3300" }), "open");
+  assert.equal(registrationMode({ SITE_URL: "http://127.0.0.1:3300" }), "open");
+  assert.equal(registrationMode({ SITE_URL: "https://radar.example.com" }), "invite");
+  assert.equal(registrationMode({ SITE_DOMAIN: "radar.example.com" }), "invite");
   assert.equal(registrationMode({ REGISTRATION_MODE: " Open " }), "open");
-  assert.equal(registrationMode({ REGISTRATION_MODE: "invite" }), "invite");
+  assert.equal(registrationMode({ REGISTRATION_MODE: "open", SITE_URL: "https://radar.example.com" }), "open", "an explicit open wins on https");
+  assert.equal(registrationMode({ REGISTRATION_MODE: "invite", SITE_URL: "http://localhost:3300" }), "invite", "an explicit invite wins on localhost");
   assert.equal(registrationMode({ REGISTRATION_MODE: "closed" }), "invite", "an unknown value fails closed");
 });
 

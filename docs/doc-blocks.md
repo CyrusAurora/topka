@@ -2,7 +2,7 @@
 
 The commands in the README, the tutorial and the other docs are run by CI, so a page cannot quietly
 drift away from the code. `scripts/doc-blocks.ts` reads every Markdown file in the tree (except the
-maintainer-only `private/` and `ops/`), and every shell or TypeScript fence must say what CI does with
+directories that are not published, `private/` and `ops/`), and every shell or TypeScript fence must say what CI does with
 it, in an HTML comment on the line just above the fence (GitHub does not render it):
 
 | Marker | Meaning |

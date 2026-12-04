@@ -10,7 +10,7 @@ import { escapeXml } from "../lib/text.ts";
 import { siteUrl } from "../publication/links.ts";
 import { SITE } from "@topka/industry/site";
 import { joinHalves } from "@topka/contracts/card-text";
-import { ensureIssue, readIssue, type Issue } from "./issues.ts";
+import { ensureIssue, readIssue, userLocale, type Issue } from "./issues.ts";
 
 /** How many recent issues the feed carries. */
 export const ISSUE_FEED_SIZE = 14;
@@ -60,20 +60,23 @@ const zhDate = (date: string) => {
   const [, m, d] = date.split("-");
   return `${Number(m)}月${Number(d)}日`;
 };
+const enDate = (date: string) =>
+  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${date}T00:00:00Z`));
 
 /** The whole card title: the lead half (often a kicker such as「VicOne 测试：」) never stands alone. */
 function wholeTitle(it: Issue["items"][number]): string {
   return joinHalves(it.title_a, it.title_b);
 }
 
-function entryHtml(issue: Issue): string {
+function entryHtml(issue: Issue, en: boolean): string {
   const items = issue.items.map((it) => {
     const title = wholeTitle(it);
     const core = joinHalves(it.core_a, it.core_b);
-    return `<li><p><strong>${escapeXml(title)}</strong></p>${core ? `<p>${escapeXml(core)}</p>` : ""}${it.summary ? `<p>${escapeXml(it.summary)}</p>` : ""}<p>${escapeXml(it.project.target)} · ${escapeXml(it.source)} · <a href="${escapeXml(it.url)}">原文</a></p></li>`;
+    return `<li><p><strong>${escapeXml(title)}</strong></p>${core ? `<p>${escapeXml(core)}</p>` : ""}${it.summary ? `<p>${escapeXml(it.summary)}</p>` : ""}<p>${escapeXml(it.project.target)} · ${escapeXml(it.source)} · <a href="${escapeXml(it.url)}">${en ? "Original" : "原文"}</a></p></li>`;
   }).join("");
   const page = siteUrl(`/issue/${issue.date}`);
-  return `<ol>${items}</ol><p><a href="${escapeXml(page)}">在 ${escapeXml(SITE.name)} 打开这一期</a></p>`;
+  const open = en ? `Open this issue on ${SITE.name}` : `在 ${SITE.name} 打开这一期`;
+  return `<ol>${items}</ol><p><a href="${escapeXml(page)}">${escapeXml(open)}</a></p>`;
 }
 
 /** The reader's feed: their recent non-empty issues, newest first (today's is fixed on read, as on 今日). */
@@ -96,24 +99,25 @@ export async function issueFeedXml(userId: string, token: string, opts: { now?: 
     if (!issue.ready && now.getTime() - Date.parse(issue.fixedAt) < ISSUE_FEED_COPY_GRACE_MS) continue;
     issues.push(issue);
   }
+  const en = (await userLocale(userId, db)) === "en";
   const self = siteUrl(issueFeedPath(token));
   const feedId = `urn:topka:issue-feed:${sha256(userId).slice(0, 24)}`;
   const updated = issues[0]?.fixedAt ?? new Date(0).toISOString();
   const entries = issues.map((issue) => `
   <entry>
     <id>${escapeXml(`${feedId}:${issue.date}`)}</id>
-    <title>${escapeXml(`${issue.no ? `第 ${issue.no} 期 · ` : ""}${zhDate(issue.date)} · 今天的 ${issue.items.length} 件`)}</title>
+    <title>${escapeXml(en ? `${issue.no ? `No. ${issue.no} · ` : ""}${enDate(issue.date)} · today's ${issue.items.length}` : `${issue.no ? `第 ${issue.no} 期 · ` : ""}${zhDate(issue.date)} · 今天的 ${issue.items.length} 件`)}</title>
     <link rel="alternate" type="text/html" href="${escapeXml(siteUrl(`/issue/${issue.date}`))}" />
     <updated>${issue.fixedAt}</updated>
     <published>${issue.fixedAt}</published>
     <summary>${escapeXml(issue.items.map(wholeTitle).join(" / "))}</summary>
-    <content type="html">${escapeXml(entryHtml(issue))}</content>
+    <content type="html">${escapeXml(entryHtml(issue, en))}</content>
   </entry>`).join("");
   return `<?xml version="1.0" encoding="utf-8"?>
-<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="zh-CN">
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${en ? "en" : "zh-CN"}">
   <id>${escapeXml(feedId)}</id>
-  <title>${escapeXml(`${SITE.name} · 我的今日`)}</title>
-  <subtitle>每天 08:00（台北时间）固定的 3 件；只有你能看到这个地址，别分享。</subtitle>
+  <title>${escapeXml(en ? `${SITE.name} · My Today` : `${SITE.name} · 我的今日`)}</title>
+  <subtitle>${escapeXml(en ? "Three items fixed at 08:00 (Taipei time) each day. Only you can see this address; keep it private." : "每天 08:00（台北时间）固定的 3 件；只有你能看到这个地址，别分享。")}</subtitle>
   <link rel="self" type="application/atom+xml" href="${escapeXml(self)}" />
   <link rel="alternate" type="text/html" href="${escapeXml(siteUrl("/"))}" />
   <updated>${updated}</updated>

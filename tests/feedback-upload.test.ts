@@ -52,3 +52,27 @@ test("the JSON screenshot sent by an already-open tab remains accepted", async (
   const [row] = await sql`SELECT screenshot_key FROM feedback WHERE id = ${result.json().id}`;
   assert.deepEqual(await readFile(path.join(config.dataDir, "feedback-screenshots", row!.screenshot_key.slice(6))), file);
 });
+
+test("the daily screenshot cap refuses the next screenshot but text-only feedback still works", async () => {
+  const [{ count }] = await sql<{ count: number }[]>`
+    SELECT count(*)::int AS count FROM feedback
+    WHERE screenshot_key IS NOT NULL AND created_at > now() - interval '24 hours'`;
+  const cap = config.feedbackScreenshotsPerDay;
+  const marker = `cap-filler:${Date.now()}`;
+  const missing = Math.max(0, cap - count);
+  if (missing) {
+    await sql`
+      INSERT INTO feedback (content, source_hash, screenshot_key)
+      SELECT 'cap filler', ${marker}, 'local:cap-filler-' || g || '.png' FROM generate_series(1, ${missing}) g`;
+  }
+  try {
+    const refused = await upload(Buffer.from("over the cap"), "203.0.113.215");
+    assert.equal(refused.statusCode, 429, refused.body);
+    assert.equal(refused.json().code, "rate_limited");
+    assert.match(refused.json().detail, /不带截图|明天/);
+    const text = await app.inject({ method: "POST", url: "/api/site/feedback", headers: { "x-real-ip": "203.0.113.215" }, payload: { content: "没有截图的反馈" } });
+    assert.equal(text.statusCode, 201, text.body);
+  } finally {
+    await sql`DELETE FROM feedback WHERE source_hash = ${marker}`;
+  }
+});

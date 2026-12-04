@@ -25,9 +25,9 @@
     "id": "2026-11-25-1",
     "position": 1,
     "title_a": "The ζ0 framework:",
-    "title_b": "humanoids predict two ways and succeed more",
-    "core_a": "Vision and joint trajectories predicted together",
-    "core_b": "raise humanoid success by up to 18.8 points.",
+    "title_b": "vision and joints predicted together, up to +18.8 points",
+    "core_a": "Predicting vision and joint trajectories together",
+    "core_b": "lifts humanoid success by up to 18.8 points.",
     "summary": "ζ0 turns a VLA policy into a world action model that predicts visual features and joint trajectories in one shared latent space, trained with dual-response transfer. On seven HumanoidArena tasks it reaches 79.5% on GR00T N1.7 (+9.0) and 63.6% on Ψ0 (+18.8); real-world success reaches 85.0%.",
     "tag": "world action model",
     "source": "arXiv",
@@ -49,7 +49,7 @@
     "id": "2026-11-25-2",
     "position": 2,
     "title_a": "CarlHOI:",
-    "title_b": "unseen constraints without retraining",
+    "title_b": "adapts to unseen constraints without retraining",
     "core_a": "Counterfactual imagination predicts the team's future;",
     "core_b": "2–10 humanoids generalise with no retraining.",
     "summary": "CarlHOI uses a relational latent world model for counterfactual imagination, representing shared objects, robots and obstacles explicitly and training on offline simulation data. Trained with four robots, it generalises to teams of two to ten without retraining and carries loads more reliably across obstacle layouts.",
@@ -101,7 +101,7 @@
    "date": "2026-11-24",
    "no": 6,
    "titles": [
-    "GlobalFoundries becomes Atlas's first customer outside cars",
+    "GlobalFoundries becomes Atlas's first trial customer outside cars",
     "Ego2Sim2Humanoid trains a VLA on smart-glasses video",
     "QTOP improves motion tracking: 10% more sample-efficient than baselines"
    ]
@@ -137,7 +137,7 @@
    "no": 2,
    "titles": [
     "REPAIR distils RL experts: 100% success on real tasks",
-    "VLALagBench: 100 ms of lag nearly halves moving-target success",
+    "VLALagBench: VLA latency, 100 ms of lag nearly halves moving-target success",
     "LiberAI releases Liber-0, pretrained on 2.2M hours of human experience"
    ]
   },

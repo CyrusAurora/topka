@@ -27,7 +27,7 @@ A model key you enter in Settings is stored encrypted, and the page shows only i
 
 ## 4. Feedback
 
-What you submit on the feedback page, the optional email address, the address of the page you were on and any screenshot you choose to attach are stored on the server to handle your feedback. To prevent abuse, the server keeps an irreversible identifier computed from your network address and browser type, used for rate limits and to block abusive sources.
+What you submit on the feedback page, the optional email address, the address of the page you were on and any screenshot you choose to attach are stored on the server to handle your feedback. Screenshots are kept for at most 30 days. To prevent abuse, the server keeps an irreversible identifier computed from your network address and browser type, used for rate limits and to block abusive sources.
 
 ## 5. Data in your browser
 

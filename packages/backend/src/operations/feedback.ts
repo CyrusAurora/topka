@@ -62,6 +62,12 @@ export async function submitFeedback(input: FeedbackInput): Promise<{ id: number
   if (input.screenshot) {
     if (!/^image\/(png|jpeg|webp|gif)$/.test(input.screenshot.mime)) throw new FeedbackRejected(400, "invalid_request", "截图需要是 PNG、JPG、WebP 或 GIF。");
     if (input.screenshot.data.length > 8 * 1024 * 1024) throw new FeedbackRejected(400, "invalid_request", "截图最大 8MB。");
+    const [{ count }] = await sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM feedback
+      WHERE screenshot_key IS NOT NULL AND created_at > now() - interval '24 hours'`;
+    if (count >= config.feedbackScreenshotsPerDay) {
+      throw new FeedbackRejected(429, "rate_limited", "今天收到的截图已达上限，请不带截图提交，或明天再试。", 86400);
+    }
     // Stored locally only until it is forwarded (notify/feishu.ts); the database keeps only an identifier.
     const name = `${sha256(input.screenshot.data).slice(0, 24)}.${input.screenshot.mime.split("/")[1]}`;
     const dir = path.join(config.dataDir, "feedback-screenshots");
