@@ -1,8 +1,8 @@
 # Sources
 
 Sources are managed in the admin "Sources" page: create, test-fetch a preview, change frequency,
-switch on/off, view failures and recent items. On first start, the demo sources in
-`industry/sources.json` are imported.
+switch on/off, view failures and recent items. A new install has over 300 sources, all switched off:
+the built-in catalog, `industry/sources.json` and the four project packs in `database/seeds/packs/`.
 
 ## The six source kinds
 

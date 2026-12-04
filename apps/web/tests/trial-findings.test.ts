@@ -158,7 +158,8 @@ test("F6 a project page says when collection or analysis is off; the demo projec
   const html = (el: ReactElement | null) => (el ? JSON.stringify(el.props) : "");
   const off = sourcesNotice({ linked: 2, active: 2, scheduled: 2, collectionOn: false, analysisOn: false }, "en");
   assert.ok(off);
-  assert.match(html(off), /COLLECT_ENABLED=true/);
+  assert.match(html(off), /not collecting yet/);
+  assert.doesNotMatch(html(off), /COLLECT_ENABLED|MODEL_CALLS_ENABLED/, "a reader page names no server variable");
   assert.match(html(off), /No model is connected/);
   const demo = sourcesNotice({ linked: 3, active: 3, scheduled: 0, collectionOn: false, analysisOn: false }, "en");
   assert.equal(demo, null, "external demo sources are neither fetched nor analysed");

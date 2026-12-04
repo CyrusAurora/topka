@@ -29,7 +29,7 @@ export function projectEnv(name: string): string | undefined {
 let release: string | undefined;
 let pkg: { name: string; version: string } | undefined;
 
-/** The root package.json's name and version ("topka", "1.0.0"): what /api/health says it is. */
+/** The root package.json's name and version ("topka", "1.0.1"): what /api/health says it is. */
 export function appInfo(): { name: string; version: string } {
   if (pkg) return pkg;
   try {
@@ -43,7 +43,7 @@ export function appInfo(): { name: string; version: string } {
 /**
  * What /api/health and the process heartbeats report as the running release: TOPKA_RELEASE when the
  * deployment sets it (an image tag), otherwise the root package.json version plus the short commit
- * when the code runs from a git checkout ("1.0.0+53ba674"), the version alone in an image without git.
+ * when the code runs from a git checkout ("1.0.1+53ba674"), the version alone in an image without git.
  */
 export function releaseName(): string {
   const set = projectEnv("RELEASE");

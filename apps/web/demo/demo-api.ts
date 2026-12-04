@@ -1,5 +1,5 @@
 // The online demo's stand-in for the API (GitHub Pages has no server). Reading answers come from the
-// exported JSON of a real instance (scripts/pages-export.ts); 对话 and project creation run the
+// sample issues shipped with the demo (sample-data.ts); 对话 and project creation run the
 // built-in demo model in the browser (demo-chat.ts); anything that needs an account or a server says
 // so, in the page's language, and links the self-hosting docs. Nothing leaves the browser.
 import { chatTurn, decideCard, emptyChat, type ChatState, type DemoProject, type DemoSource } from "./demo-chat.ts";
@@ -11,7 +11,7 @@ export interface DemoStore { get(key: string): string | null; set(key: string, v
 export interface DemoPack { id: string; label: string; labelEn: string | null; sources: Array<{ id: string; name: string; publisher: string | null; regions: string[] }> }
 
 export interface DemoEnv {
-  /** The exported data: "today.json", "issues.json", "issues/<date>.json"; null when missing. */
+  /** The issues: "meta.json", "today.json", "issues.json", "issues/<date>.json"; null when missing. */
   data(path: string): Promise<unknown | null>;
   store: DemoStore;
   prefs(): DemoPrefs;

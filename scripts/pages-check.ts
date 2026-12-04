@@ -1,6 +1,6 @@
-// Re-checks an online-demo data directory before it is published (the Pages workflow runs it on the
-// pages-data branch): only the expected file names, valid JSON, and nothing the leak scan refuses.
-//   node scripts/pages-check.ts DIR      exit 0 clean (or no data yet), 1 refused
+// Checks the online demo's data before it is published (CI and the Pages workflow run it on
+// apps/web/demo/sample): only the expected file names, valid JSON, and nothing the leak scan refuses.
+//   node scripts/pages-check.ts DIR      exit 0 clean, 1 refused or missing
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { leakScan } from "@topka/contracts/pages-scan";
@@ -11,8 +11,8 @@ if (!dir) {
   process.exit(2);
 }
 if (!existsSync(dir)) {
-  console.log("pages-check: no data directory; the demo builds without data");
-  process.exit(0);
+  console.error(`pages-check: no data directory at ${dir}`);
+  process.exit(1);
 }
 const files: Record<string, string> = {};
 const walk = (d: string) => {

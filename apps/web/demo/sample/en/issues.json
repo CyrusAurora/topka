@@ -1,0 +1,59 @@
+{
+ "archive": [
+  {
+   "date": "2026-11-24",
+   "no": 6,
+   "titles": [
+    "GlobalFoundries becomes Atlas's first customer outside cars",
+    "Ego2Sim2Humanoid trains a VLA on smart-glasses video",
+    "QTOP improves motion tracking: 10% more sample-efficient than baselines"
+   ]
+  },
+  {
+   "date": "2026-11-17",
+   "no": 5,
+   "titles": [
+    "Kimodo-Policy: motion generation drives humanoid loco-manipulation",
+    "DASH: a decoupled, asynchronous VLA at a full 20 Hz",
+    "Agentic robotics: reprogramming cut to 2 minutes"
+   ]
+  },
+  {
+   "date": "2026-11-10",
+   "no": 4,
+   "titles": [
+    "NVIDIA launches GR00T 2 and Isaac Lab 3.0",
+    "Meituan MR0: 93.6% on RoboTwin",
+    "ForPC force control: pushing a 30 kg shopping cart"
+   ]
+  },
+  {
+   "date": "2026-11-09",
+   "no": 3,
+   "titles": [
+    "Gradient routing in VLAs: isolation is not always best",
+    "LoopQ quantization benchmark: simple methods come out ahead"
+   ]
+  },
+  {
+   "date": "2026-11-05",
+   "no": 2,
+   "titles": [
+    "REPAIR distils RL experts: 100% success on real tasks",
+    "VLALagBench: 100 ms of lag nearly halves moving-target success",
+    "LiberAI releases Liber-0, pretrained on 2.2M hours of human experience"
+   ]
+  },
+  {
+   "date": "2026-11-04",
+   "no": 1,
+   "titles": [
+    "Humanoid dodging with one camera: 85% success on a real G1",
+    "HuG whole-body grasping: 87.5% success with no real demos",
+    "MAPO humanoid motion tracking: all 182 motions tracked"
+   ]
+  }
+ ],
+ "issueCount": 7,
+ "contentLang": "en"
+}

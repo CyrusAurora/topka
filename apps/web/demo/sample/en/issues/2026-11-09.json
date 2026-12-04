@@ -1,0 +1,60 @@
+{
+ "issue": {
+  "date": "2026-11-09",
+  "no": 3,
+  "fixedAt": "2026-11-09T06:54:52.382Z",
+  "hero": false,
+  "ready": true,
+  "items": [
+   {
+    "id": "2026-11-09-1",
+    "position": 1,
+    "title_a": "Gradient routing in VLAs:",
+    "title_b": "isolation is not always best",
+    "core_a": "Whether action tokens are supervised decides",
+    "core_b": "if coupling helps, against the usual default.",
+    "summary": "The paper separates action-expert gradient isolation from action-token supervision in VLAs. Without supervision, coupling cuts open-loop driving error by about 25%; in closed-loop joint training route progress improves about 40% without supervision and about 17% with it. Verified on H100 and other hardware: gradient isolation is not a universal optimum.",
+    "tag": "VLA training",
+    "source": "arXiv",
+    "url": "https://arxiv.org/abs/2611.05249",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-04T05:00:00.000Z",
+    "listedAt": "2026-11-05T00:09:24.006Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   },
+   {
+    "id": "2026-11-09-2",
+    "position": 2,
+    "title_a": "LoopQ quantization benchmark:",
+    "title_b": "simple methods come out ahead",
+    "core_a": "180,000 closed-loop episodes compare five methods;",
+    "core_b": "generic low-bit quantization wins.",
+    "summary": "LoopQ tests five quantization strategies, including RTN, AWQ and GPTQ, on LIBERO and LIBERO-plus. VLA-specific PTQ methods trail simple generic baselines; at 4 bits RTN matches or beats them. Quantization brings no speed-up on H100 and 4–14% on L4, and standard tests hide the loss under perturbation.",
+    "tag": "VLA quantization",
+    "source": "arXiv",
+    "url": "https://arxiv.org/abs/2611.05093",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-04T05:00:00.000Z",
+    "listedAt": "2026-11-05T00:09:19.106Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   }
+  ]
+ },
+ "contentLang": "en"
+}

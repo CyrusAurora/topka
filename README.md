@@ -9,7 +9,7 @@
 > *「只告诉你变了什么。不够格就少发或空一期，宁少不凑。」*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.1-blue)](CHANGELOG.md)
 [![Self-hosted](https://img.shields.io/badge/self--hosted-Docker%20Compose-2496ED?logo=docker&logoColor=white)](#先跑起来)
 [![BYOK](https://img.shields.io/badge/BYOK-%E8%87%AA%E5%B8%A6%E6%A8%A1%E5%9E%8B%20Key-6f42c1)](#接上真实信源和模型)
 
@@ -20,7 +20,7 @@
 <!-- doc-test: run quickstart; timeout 1800 -->
 ```bash
 git clone https://github.com/CyrusAurora/topka.git && cd topka
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
+docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
 docker compose up -d --build
 ```
 
@@ -68,10 +68,12 @@ docker compose up -d --build
 <!-- doc-test: skip the quick start block above runs these same commands -->
 ```bash
 git clone https://github.com/CyrusAurora/topka.git && cd topka
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
+docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
 ```
 
-终端会打印网站地址和管理员密码。3000 端口被占的话，在这条命令末尾加 `--port 127.0.0.1:3300`，端口只在 `.env` 的 `PORT` 一处设置。
+终端会打印网站地址、管理员密码和演示账号的密码，都写在 `.env` 里。3000 端口被占时会自动换一个空闲端口，以打印的地址为准。
+
+报 `Cannot find module '/app/scripts/init-env.ts'`（Docker 看不到当前目录）时，装了 Node ≥ 24 就直接运行 `node scripts/init-env.ts --demo`。
 
 **2. 启动**
 
@@ -96,10 +98,10 @@ docker compose logs setup | grep demo:
 
 ```text
 setup-1  | demo: ready. Log in at /login as demo@example.com
-setup-1  | demo: password demo-1be4ef872d6d  (shown once; to reset it: add DEMO_PASSWORD=<10+ characters> to .env, run `docker compose up -d`, then `docker compose exec api npm run demo:seed`)
+setup-1  | demo: password demo-1be4ef872d6d (from DEMO_PASSWORD)
 ```
 
-打开 <http://localhost:3000/login>，用 `demo@example.com` 和上面的密码登录。你会看到：
+打开第 1 步打印的地址加 `/login`（默认 <http://localhost:3000/login>），用 `demo@example.com` 和 `.env` 里的 `DEMO_PASSWORD` 登录。你会看到：
 
 - 「今日」是 No. 003，三张【示例】卡片
 - 「往期」里有前两期
@@ -183,10 +185,11 @@ docker compose up -d
 | 症状 | 处理 |
 |---|---|
 | `required variable POSTGRES_PASSWORD is missing a value` | 先跑第 1 步的 `init-env` |
-| `Bind for …:3000 failed: port is already allocated` | `.env` 里改 `PORT=127.0.0.1:3300`，再 `docker compose up -d` |
+| `failed to bind host port 127.0.0.1:3000/tcp: address already in use` 或 `Bind for …:3000 failed: port is already allocated` | `.env` 里改 `PORT=127.0.0.1:3300`，再 `docker compose up -d` |
+| `Cannot find module '/app/scripts/init-env.ts'` | Docker 看不到当前目录。用宿主机的 Node ≥ 24：`node scripts/init-env.ts --demo` |
 | `curl …/api/health` 返回的不是 Topka | 用 `curl -s "http://$(docker compose port web 3000)/api/health"` |
 | `logs setup` 里没有 `demo:` | `.env` 里设 `DEMO_SEED=true`，再 `docker compose up -d` |
-| 演示密码丢了 | `.env` 加 `DEMO_PASSWORD=至少10个字符`，`docker compose up -d`，再 `docker compose exec api npm run demo:seed` |
+| 忘了演示密码 | 看 `.env` 里的 `DEMO_PASSWORD`；改了它就 `docker compose up -d` |
 | `docker compose logs` 每行带 `ESC[2K` | 直接读容器日志：`docker logs $(docker compose ps -aq setup)` |
 | 打开了信源，几分钟没有新文章 | `.env` 里 `COLLECT_ENABLED=true`，再 `docker compose up -d`；失败原因在 `/admin/sources` |
 | 有文章但没有新卡片 | 接上模型并设 `MODEL_CALLS_ENABLED=true`；日志里搜 `is not configured` |

@@ -32,3 +32,6 @@ docker-compose.override.yml
 sbom.cyclonedx.json
 SHA256SUMS
 examples/doc-blocks/
+
+# Database dumps from the backup commands in docs/self-hosting.md
+*.sql.gz

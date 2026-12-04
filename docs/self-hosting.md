@@ -19,14 +19,15 @@ Keep collection and model calls off during setup:
 <!-- doc-test: run quickstart; timeout 1800 -->
 ```bash
 git clone https://github.com/CyrusAurora/topka.git && cd topka
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim \
+docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim \
   node scripts/init-env.ts          # creates .env: random secrets + admin password (printed once)
 # edit .env: model connection (next section); COLLECT_ENABLED / MODEL_CALLS_ENABLED default to false
 docker compose up -d --build
 ```
 
-The port lives in one place, `PORT` in `.env` (default `127.0.0.1:3000`). If 3000 is taken, change
-that line, e.g. `PORT=127.0.0.1:3300`, or generate `.env` with `init-env.ts --port 127.0.0.1:3300`.
+The port lives in one place, `PORT` in `.env` (default `127.0.0.1:3000`). If 3000 is taken when
+`init-env.ts` runs, it writes the first free port from 3300 up and prints it; to choose one, pass
+`--port 127.0.0.1:3300` (refused if that port is taken) or edit the line later.
 Every later `docker compose up` picks it up, and the site address used in links, the issue feed and
 share images follows it (`http://localhost:3300`), so there is no second place to edit. Set `SITE_URL`
 only when readers use another address (a domain, see [HTTPS](#https-caddy-profile)).
@@ -35,10 +36,12 @@ Notes:
 
 - Working from a fork? Clone your fork's URL instead; everything below is the same.
 - `init-env.ts` refuses to overwrite an existing `.env` (exit code 1; the existing passwords and
-  secrets stay as they are). Flags: `--port <addr:port>`, `--demo` (`DEMO_SEED=true`),
+  secrets stay as they are). Flags: `--port <addr:port>`, `--demo` (`DEMO_SEED=true` and a random
+  `DEMO_PASSWORD` for `demo@example.com`),
   `--locale en` (`SITE_LOCALE=en`), and `--llm-key <key>`, which puts the key into shell
   history — editing `.env` directly is preferred. With Node ≥ 24 on the
-  machine, `node scripts/init-env.ts` works without the container. Or copy `.env.example` to `.env` and fill in `ADMIN_PASSWORD` (≥ 12 characters),
+  machine, `node scripts/init-env.ts` works without the container; use it when `docker run` fails with
+  `Cannot find module '/app/scripts/init-env.ts'` (Docker cannot see this folder). Or copy `.env.example` to `.env` and fill in `ADMIN_PASSWORD` (≥ 12 characters),
   `SESSION_SECRET`, `IMG_PROXY_SIGN_SECRET`, `KEY_ENCRYPTION_SECRET` and `POSTGRES_PASSWORD`
   (each with `openssl rand -hex 32`). `docker compose` does not start without `POSTGRES_PASSWORD`.
 - Opening the site for the first time starts `db` (PostgreSQL 17), `setup` (applies
@@ -60,7 +63,7 @@ docker compose ps                                         # db healthy; api, wor
 curl -s "http://$(docker compose port web 3000)/api/health"   # {"app":"topka",…,"ok":true,"db":"ok",…}
 ```
 
-Right after `up` returns, the first request can come back empty; wait a few seconds and repeat.
+Right after `up` returns, the first request can come back as `api unavailable` or empty; wait a few seconds and repeat.
 
 First time on this stack? The [tutorial](tutorial.en.md) runs the same start with demo data, shows the
 output to expect at each step, and needs no key.
@@ -379,14 +382,14 @@ docker compose --profile https up -d --build
 ```
 
 Caddy (`deploy/Caddyfile`) obtains and renews the certificate for `SITE_DOMAIN` automatically.
-The web container itself stays published on `127.0.0.1:3000` only (the compose default), so the
-plain-HTTP port is never reachable from outside; only Caddy's 80/443 are.
+The web container stays published on the loopback address in `PORT` (`127.0.0.1:3000` by default),
+so the plain-HTTP port is never reachable from outside; only Caddy's 80/443 are.
 
 Reaching the site from another machine **without** HTTPS (a LAN test box, say) needs
 `PORT=0.0.0.0:3000` in `.env` (and `SITE_URL=http://<that machine's address>:3000`): that publishes it on every interface, admin login included, over plain HTTP. Docker writes
 its own firewall rules for published ports, so a host firewall such as `ufw` does not block it.
-Already running Nginx? Skip the Caddy profile and reverse-proxy the site to
-`http://127.0.0.1:3000` with `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, and
+Already running Nginx? Skip the Caddy profile and reverse-proxy the site to the address in `PORT`
+(`http://127.0.0.1:3000` by default) with `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, and
 set `TRUST_PROXY=true` in `.env`. The site address must be the URL readers actually use, since
 generated links, the issue feed and share images all use it: it follows `PORT`, then `SITE_DOMAIN`;
 set `SITE_URL` when neither gives the right one.
@@ -405,17 +408,27 @@ In `.env`, add:
 <!-- doc-test: skip lines for .env with placeholder values, not commands -->
 ```bash
 DATABASE_URL=postgres://<user>@127.0.0.1:5432/topka
-API_BASE_URL=http://127.0.0.1:3001
+```
+
+The web server listens on the port in `PORT`, the API on `API_PORT` (default 3001) and the web server
+reaches it at `API_BASE_URL`. `init-env.ts` moves both off ports that are already taken; to move the API
+by hand (`listen EADDRINUSE 127.0.0.1:3001`), set both:
+
+<!-- doc-test: skip lines for .env with placeholder values, not commands -->
+```bash
+API_PORT=3002
+API_BASE_URL=http://127.0.0.1:3002
 ```
 
 <!-- doc-test: skip long-running servers for the path without Docker; the Check job starts the same three processes in its smoke step -->
 ```bash
 npm run db:migrate                   # applies database/migrations/*.sql in order; safe to re-run
-node --env-file=.env scripts/seed.ts # demo sources and packs (existing rows are not overwritten)
+node --env-file=.env scripts/seed.ts # sources and packs (existing rows are not overwritten)
+node --env-file=.env scripts/demo.ts --if-enabled   # demo content when DEMO_SEED=true
 npm run build -w @topka/web
-node --env-file=.env apps/api/src/main.ts          # API, port 3001
+node --env-file=.env apps/api/src/main.ts          # API, API_PORT (3001)
 node --env-file=.env apps/worker/src/main.ts       # collection, model jobs, schedules
-cd apps/web && NODE_ENV=production node --env-file=../../.env server.ts   # web, port 3000
+cd apps/web && NODE_ENV=production node --env-file=../../.env server.ts   # web, PORT (3000)
 ```
 
 Keep all three processes alive (systemd or pm2). Dev hot-reload: `npm run dev:api`,
@@ -470,8 +483,8 @@ backups, `/data` in the container), and `caddy` (certificates). `docker compose 
   ```bash
   # 1. a new empty database; createdb refuses if the name already exists
   docker compose exec -T db createdb -U topka topka_restore
-  # 2. load; ON_ERROR_STOP aborts at the first error instead of half-loading
-  gzip -dc topka-YYYY-MM-DD.sql.gz | docker compose exec -T db psql -U topka -d topka_restore -v ON_ERROR_STOP=1 -q -o /dev/null
+  # 2. load (an older dump: use its file name); ON_ERROR_STOP aborts at the first error instead of half-loading
+  gzip -dc topka-$(date +%F).sql.gz | docker compose exec -T db psql -U topka -d topka_restore -v ON_ERROR_STOP=1 -q -o /dev/null
   # 3. swap: stop the app, drop the old database, rename the restored one, start again
   docker compose stop api worker web
   docker compose exec -T db psql -U topka -d postgres -v ON_ERROR_STOP=1 \
@@ -516,7 +529,8 @@ backups, `/data` in the container), and `caddy` (certificates). `docker compose 
 |---|---|---|
 | Exits at startup with `Refusing to start in production: …` | `SESSION_SECRET` / `IMG_PROXY_SIGN_SECRET` missing or a placeholder, `ADMIN_PASSWORD` shorter than 12 characters, or `DEV_AUTH_*` set | Fix `.env` (or regenerate it with `init-env`) |
 | `required variable POSTGRES_PASSWORD is missing a value` | No `.env`, or it has no `POSTGRES_PASSWORD` | Run `init-env`, or set it with `openssl rand -hex 32` |
-| `Bind for …:3000 failed: port is already allocated` | Another process holds the port | Set `PORT=127.0.0.1:3300` (or another free port) in `.env`, then `docker compose up -d`; links and the health check follow it |
+| `failed to bind host port 127.0.0.1:3000/tcp: address already in use` or `Bind for …:3000 failed: port is already allocated` | Another process holds the port | Set `PORT=127.0.0.1:3300` (or another free port) in `.env`, then `docker compose up -d`; links and the health check follow it |
+| `listen EADDRINUSE 127.0.0.1:3001` (without Docker) | Another process holds the API port | Set `API_PORT=3002` and `API_BASE_URL=http://127.0.0.1:3002` in `.env` |
 | No content at all | `COLLECT_ENABLED` / `MODEL_CALLS_ENABLED` false; no enabled sources (`npm run sources:list -- --enabled`); fetch errors | Errors show at `/admin/sources`; servers in mainland-China networks need `EGRESS_PROXY_URL` for overseas sources |
 | Log `Model … is not configured (LLM_BASE_URL, LLM_API_KEY, …)` | No model route | [Model connection](#model-connection) |
 | Log `NO_FREE_MODEL` / `NO_FREE_EMBEDDING` | No candidate is *verifiably* free right now (rate limit, quota, or the price check failed) | Work waits and nothing counts as failure; check `npm run models:free`, add candidates, or wait for the 08:00 UTC+8 reset |

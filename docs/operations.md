@@ -71,7 +71,7 @@ Each deploy is a release: one directory per commit (dependencies installed, web 
 `current` pointer to the live one. A deploy builds the new release, switches the pointer, restarts,
 and then waits for the health gate:
 
-- `GET /api/health` answers `"ok":true` **for the new release** (`"release":"1.0.0+<sha>"`; a
+- `GET /api/health` answers `"ok":true` **for the new release** (`"release":"1.0.1+<sha>"`; a
   process left over from the previous release does not count), and
 - the web answers on its port,
 

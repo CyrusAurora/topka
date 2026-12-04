@@ -9,11 +9,9 @@
 //   node --env-file=.env scripts/demo.ts --force         seed even though the database has other content
 //   docker compose exec api npm run demo:seed
 //
-// The demo reader is demo@example.com. Its password is DEMO_PASSWORD when set, otherwise a random one
-// printed once when the account is created. A re-run leaves the password alone unless DEMO_PASSWORD is
-// set, in which case it is reset to that value. In docker compose the containers read .env only when
-// they are (re)created, so after adding DEMO_PASSWORD run `docker compose up -d` first, or pass it to
-// this one run: `docker compose exec -e DEMO_PASSWORD=… api npm run demo:seed`.
+// The demo reader is demo@example.com. Its password is DEMO_PASSWORD (`init-env.ts --demo` writes one to
+// .env); every run sets the account to it, so a restart never loses it. Without DEMO_PASSWORD a random one
+// is printed once when the account is created.
 //
 // Language: the stories are written in Chinese, or in English when SITE_LOCALE=en (the site's content
 // language). The demo sources are `external` rows (items arrive by import, nothing is ever fetched)
@@ -217,7 +215,7 @@ try {
   }
 
   console.log(`demo: ready. Log in at /login as ${DEMO_EMAIL}`);
-  const howToReset = "to reset it: add DEMO_PASSWORD=<10+ characters> to .env, run `docker compose up -d`, then `docker compose exec api npm run demo:seed`";
+  const howToReset = "to set it: put DEMO_PASSWORD=<10+ characters> in .env and start again with `docker compose up -d`, or without Docker `node --env-file=.env scripts/demo.ts`";
   if (pw) console.log(`demo: password ${pw.value}${pw.generated ? `  (shown once; ${howToReset})` : " (from DEMO_PASSWORD)"}`);
   else console.log(`demo: account already existed, password unchanged (${howToReset})`);
   console.log(`demo: project ${project.id}, issues ${haveIssues ? "already present, left as they were" : `written for ${dayDate(2)}, ${dayDate(1)} and ${today}`}`);

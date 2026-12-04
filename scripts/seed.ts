@@ -1,4 +1,4 @@
-// Seeds a fresh site from the industry pack: the demo sources (industry/sources.json, only the ones not
+// Seeds a fresh site from the industry pack: the sources in industry/sources.json (only the ones not
 // there yet, so admin edits are never undone) and the project wizard's source packs
 // (database/seeds/packs/*.json, insert-only).
 // Sources are imported switched off (existing rows are never touched, ON CONFLICT DO NOTHING stays).
@@ -29,7 +29,6 @@ interface SeedSource {
 
 const { sources } = JSON.parse(readFileSync(path.join(REPO_ROOT, "industry/sources.json"), "utf8")) as { sources: SeedSource[] };
 let added = 0;
-let replaced = 0;
 for (const s of sources) {
   assertSupportedConfig(s.kind, s.config);
   const feedUrl = typeof s.config.feedUrl === "string" ? s.config.feedUrl : null;
@@ -38,7 +37,6 @@ for (const s of sources) {
     if (exists) return [];
     // The same feed as an untouched batch-1 row: that row gives way (its regions and tags carry over).
     const twin = feedUrl ? await takeOverTwin(tx, feedUrl) : { tags: [], regions: null, inUse: null };
-    if (twin.regions) replaced += 1;
     const regions = twin.regions ?? ["global"];
     const tags = [...new Set([...(s.tags ?? []), ...twin.tags])];
     return tx`
@@ -54,6 +52,6 @@ const packs = await seedAllPacks(sql);
 const packAdded = packs.packs.reduce((n, p) => n + p.inserted, 0);
 const [{ total, on }] = await sql<{ total: number; on: number }[]>`
   SELECT count(*)::int AS total, count(*) FILTER (WHERE enabled)::int AS on FROM sources WHERE kind <> 'external'`;
-console.log(`sources: ${added + packAdded} added (${added} from industry/sources.json, ${packAdded} from the project packs${replaced ? `, ${replaced} duplicate feeds merged` : ""}); ${total} in the database, ${on} switched on`);
-console.log(`packs: ${packs.packs.map((p) => `${p.packId ?? p.file} ${p.bound}`).join(", ")}${packs.placeholdersRemoved ? `; ${packs.placeholdersRemoved} placeholder rows removed` : ""}`);
+console.log(`sources: ${total} in the database, ${on} switched on${added + packAdded ? ` (${added + packAdded} new: ${added} from industry/sources.json, ${packAdded} from the project packs)` : ""}`);
+console.log(`packs: ${packs.packs.map((p) => `${p.packId ?? p.file} ${p.bound}`).join(", ")}`);
 await closeDb();

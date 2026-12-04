@@ -1,0 +1,84 @@
+{
+ "issue": {
+  "date": "2026-11-10",
+  "no": 4,
+  "fixedAt": "2026-11-10T00:09:59.065Z",
+  "hero": false,
+  "ready": true,
+  "items": [
+   {
+    "id": "2026-11-10-1",
+    "position": 1,
+    "title_a": "NVIDIA launches GR00T 2 and",
+    "title_b": "Isaac Lab 3.0",
+    "core_a": "GR00T 2 succeeds 71% from one demo",
+    "core_b": "and 95% from five, lowering the data bar for VLAs.",
+    "summary": "At CoRL NVIDIA launched GR00T 2 and Isaac Lab 3.0. GR00T 2, trained on 100,000 hours of data, goes from 71% success on 50 tasks with one demonstration to 95% with five. Isaac Lab 3.0 adds the Newton engine for 2.5× throughput and thousands of parallel robots.",
+    "tag": "VLA and simulation",
+    "source": "The Robot Report",
+    "url": "https://www.therobotreport.com/nvidia-launches-gr00t-2-isaac-lab-3-0-corl/",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-09T21:52:05.000Z",
+    "listedAt": "2026-11-09T23:16:49.555Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   },
+   {
+    "id": "2026-11-10-2",
+    "position": 2,
+    "title_a": "Meituan MR0:",
+    "title_b": "93.6% on RoboTwin",
+    "core_a": "MR0 reaches 93.6% on RoboTwin 2.0",
+    "core_b": "and beats pi_0.5 on real robots.",
+    "summary": "Meituan released MR0, a vision-language-action model trained on 147 million samples and 15,000 hours of trajectories. It reaches 93.6% success on RoboTwin 2.0, and on real tasks such as Ethernet plug insertion its average success is above pi_0.5, showing cross-embodiment transfer.",
+    "tag": "VLA foundation model",
+    "source": "arXiv",
+    "url": "https://arxiv.org/abs/2611.08577",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-09T05:00:00.000Z",
+    "listedAt": "2026-11-09T09:47:16.159Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   },
+   {
+    "id": "2026-11-10-3",
+    "position": 3,
+    "title_a": "ForPC force control:",
+    "title_b": "pushing a 30 kg shopping cart",
+    "core_a": "Force-aware control without force sensors,",
+    "core_b": "transferred straight to a real G1.",
+    "summary": "ForPC is a force-aware whole-body control framework. Two-stage reinforcement learning lets a robot push a cart with no external force sensor. In simulation velocity error drops 68.2% against the baseline; on a real Unitree G1 the policy pushes a 30 kg cart at 0.5 m/s.",
+    "tag": "whole-body control",
+    "source": "arXiv",
+    "url": "https://arxiv.org/abs/2611.08664",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-09T05:00:00.000Z",
+    "listedAt": "2026-11-09T09:43:43.463Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   }
+  ]
+ },
+ "contentLang": "en"
+}

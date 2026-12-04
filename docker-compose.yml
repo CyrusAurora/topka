@@ -12,7 +12,6 @@ x-app: &app
     DATABASE_URL: postgres://topka:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (run node scripts/init-env.ts)}@db:5432/topka
     TOPKA_DATA_DIR: /data
     API_BASE_URL: http://api:3001
-    LOCAL_ROUTER_URL: http://web:3000
     # true: the first run also loads the offline demo (scripts/demo.ts): a demo reader, one project and
     # three days of invented stories. Off by default; the script does nothing unless this is true.
     DEMO_SEED: ${DEMO_SEED:-false}

@@ -9,7 +9,7 @@
 > *"Only what changed. If nothing clears the bar, that day's issue is shorter, or empty. Never padded."*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.1-blue)](CHANGELOG.md)
 [![Self-hosted](https://img.shields.io/badge/self--hosted-Docker%20Compose-2496ED?logo=docker&logoColor=white)](#quick-start)
 [![BYOK](https://img.shields.io/badge/BYOK-bring%20your%20own%20key-6f42c1)](#real-sources-and-a-model)
 
@@ -20,7 +20,7 @@
 <!-- doc-test: run quickstart; timeout 1800 -->
 ```bash
 git clone https://github.com/CyrusAurora/topka.git && cd topka
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
+docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
 docker compose up -d --build
 ```
 
@@ -68,10 +68,12 @@ You need Docker Compose v2, `git` and about 3 GB of disk; 2 cores and 4 GB of RA
 <!-- doc-test: skip the quick start block above runs these same commands -->
 ```bash
 git clone https://github.com/CyrusAurora/topka.git && cd topka
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
+docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
 ```
 
-It prints the site address and the admin password. If port 3000 is taken, add `--port 127.0.0.1:3300` to that command; the port lives in one place, `PORT` in `.env`.
+It prints the site address, the admin password and the demo account's password; all three are in `.env`. If port 3000 is taken, it picks a free port; use the address it prints.
+
+If it fails with `Cannot find module '/app/scripts/init-env.ts'` (Docker cannot see this folder), run `node scripts/init-env.ts --demo` with Node ≥ 24 instead.
 
 **2. Start**
 
@@ -96,10 +98,10 @@ docker compose logs setup | grep demo:
 
 ```text
 setup-1  | demo: ready. Log in at /login as demo@example.com
-setup-1  | demo: password demo-1be4ef872d6d  (shown once; to reset it: add DEMO_PASSWORD=<10+ characters> to .env, run `docker compose up -d`, then `docker compose exec api npm run demo:seed`)
+setup-1  | demo: password demo-1be4ef872d6d (from DEMO_PASSWORD)
 ```
 
-Open <http://localhost:3000/login> and sign in as `demo@example.com` with that password. You get:
+Open the address from step 1 with `/login` (by default <http://localhost:3000/login>) and sign in as `demo@example.com` with `DEMO_PASSWORD` from `.env`. You get:
 
 - Today: No. 003, three 【示例】 cards
 - Archive: the two issues before it
@@ -119,7 +121,7 @@ docker compose down -v   # remove the containers and the data
 
 A new issue every day needs sources switched on and a model. Both are off by default.
 
-**Sources.** A few hundred ship with the repo. Switch them on in `/admin/sources`, or:
+**Sources.** Over 300 ship with the repo. Switch them on in `/admin/sources`, or:
 
 <!-- doc-test: run quickstart; expect 2 -->
 ```bash
@@ -183,10 +185,11 @@ Diagrams: [docs/architecture.md](docs/architecture.md).
 | Symptom | Fix |
 |---|---|
 | `required variable POSTGRES_PASSWORD is missing a value` | Run `init-env` (step 1) |
-| `Bind for …:3000 failed: port is already allocated` | Set `PORT=127.0.0.1:3300` in `.env`, then `docker compose up -d` |
+| `failed to bind host port 127.0.0.1:3000/tcp: address already in use` or `Bind for …:3000 failed: port is already allocated` | Set `PORT=127.0.0.1:3300` in `.env`, then `docker compose up -d` |
+| `Cannot find module '/app/scripts/init-env.ts'` | Docker cannot see this folder. Use Node ≥ 24 on the machine: `node scripts/init-env.ts --demo` |
 | `curl …/api/health` answers, but not as Topka | Use `curl -s "http://$(docker compose port web 3000)/api/health"` |
 | No `demo:` lines in `logs setup` | Set `DEMO_SEED=true` in `.env`, then `docker compose up -d` |
-| Lost the demo password | Add `DEMO_PASSWORD=at-least-10-chars` to `.env`, `docker compose up -d`, then `docker compose exec api npm run demo:seed` |
+| Forgot the demo password | It is `DEMO_PASSWORD` in `.env`; after changing it, `docker compose up -d` |
 | `docker compose logs` lines start with `ESC[2K` | Read the container log directly: `docker logs $(docker compose ps -aq setup)` |
 | Sources on, no new articles after a few minutes | Set `COLLECT_ENABLED=true` in `.env`, then `docker compose up -d`; failures show in `/admin/sources` |
 | Articles, but no new cards | Connect a model and set `MODEL_CALLS_ENABLED=true`; search the logs for `is not configured` |

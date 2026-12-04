@@ -434,6 +434,13 @@ export const ChatPage: FC<ChatPageProps> = (props) => {
   };
 
   const inputRef = useRef<HTMLInputElement | null>(null);
+  // Each new line, and the options under it, scroll up above the input bar (which follows the thread).
+  const lastCount = useRef(messages.length);
+  useEffect(() => {
+    if (messages.length === lastCount.current && !waiting) return;
+    lastCount.current = messages.length;
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+  }, [messages.length, waiting]);
   const pick = (chip: string) => {
     if (chip === t.other || chip === SERVER_OTHER) {
       setNote(t.otherHint);

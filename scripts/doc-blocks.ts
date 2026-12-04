@@ -191,13 +191,12 @@ export function checkBlocks(root: string, blocks: Block[] = allBlocks(root)): Pr
 /**
  * The text a suite actually runs. A short, fixed list, printed with every run:
  * - cloning the public repository becomes "stay here" (the tree under test is the checkout);
- * - init-env gets --port, so the docs are proven not to depend on port 3000;
- * - the backup file name placeholder YYYY-MM-DD becomes today's date, as the backup block wrote it.
+ * - init-env gets --port, so the docs are proven not to depend on port 3000.
  */
 export function rewrite(code: string, port: number | null): string {
   let out = code.replace(/git clone https:\/\/github\.com\/[\w.-]+\/topka\.git && cd topka/g, "true");
   if (port) out = out.replace(/scripts\/init-env\.ts(?![\w.])/g, `scripts/init-env.ts --port 127.0.0.1:${port}`);
-  return out.replace(/YYYY-MM-DD/g, "$(date +%F)");
+  return out;
 }
 
 /** The blocks of a suite in run order: documents by ORDER then path, deferred blocks last per document. */
@@ -239,7 +238,7 @@ function runBlock(b: Block, cwd: string, port: number | null): boolean {
 export function runSuite(root: string, suite: Suite, port: number | null): boolean {
   const blocks = suiteBlocks(allBlocks(root), suite);
   console.log(`suite ${suite}: ${blocks.length} blocks in ${SUITES[suite]}`);
-  console.log("rewrites: clone of the public repo -> the tree under test; init-env.ts -> init-env.ts --port 127.0.0.1:<port>; YYYY-MM-DD -> $(date +%F)");
+  console.log("rewrites: clone of the public repo -> the tree under test; init-env.ts -> init-env.ts --port 127.0.0.1:<port>");
   let lastFile = "";
   for (const b of blocks) {
     const gh = !!process.env.GITHUB_ACTIONS;

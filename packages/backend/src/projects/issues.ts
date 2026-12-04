@@ -8,7 +8,7 @@
 // weaker one in its place. The card copy (issue_card_copy) is written separately by the budgeted copy
 // writer; until then the item falls back to the publication's own title and summary (v4.4 今日 / 往期).
 import { sql, one, type Db } from "../db.ts";
-import { tidyCopy } from "@topka/contracts/card-text";
+import { joinHalves, tidyCopy } from "@topka/contracts/card-text";
 import { SELECTION } from "@topka/industry/selection";
 import { RECENT_IMPORT_HOURS } from "./today.ts";
 import { listUserProjects } from "./user-today.ts";
@@ -320,9 +320,10 @@ export async function listArchive(userId: string, db: Db = sql, opts: { exclude?
   const exclude = opts.exclude ?? "";
   // The exclusion rides as a fragment: an empty exclude must not turn into a date parameter.
   const notShown = exclude ? sql`AND ui.issue_date <> ${exclude}::date` : sql``;
-  const rows = await db<{ date: string; no: number; titles: string[] }[]>`
+  // The card's whole title (both halves), as the issue shows it; the article title when no copy exists.
+  const rows = await db<{ date: string; no: number; titles: Array<{ a: string | null; b: string | null; t: string | null }> }[]>`
     SELECT to_char(ui.issue_date, 'YYYY-MM-DD') AS date, ui.issue_no AS no,
-           (SELECT array_agg(coalesce(c.title_a, p.title) ORDER BY ui2.position)
+           (SELECT json_agg(json_build_object('a', c.title_a, 'b', c.title_b, 't', p.title) ORDER BY ui2.position)
             FROM user_issue_items ui2
             JOIN publications p ON p.article_id = ui2.article_id
             LEFT JOIN issue_card_copy c ON c.project_id = ui2.project_id AND c.article_id = ui2.article_id
@@ -331,7 +332,7 @@ export async function listArchive(userId: string, db: Db = sql, opts: { exclude?
     WHERE ui.user_id = ${userId} AND ui.issue_no IS NOT NULL ${notShown}
     ORDER BY ui.issue_date DESC
     LIMIT ${opts.limit ?? 60}`;
-  return rows.map((r) => ({ date: r.date, no: r.no, titles: r.titles }));
+  return rows.map((r) => ({ date: r.date, no: r.no, titles: (r.titles ?? []).map((x) => joinHalves(x.a, x.b) || tidyCopy(x.t)) }));
 }
 
 /** The user's count of non-empty issues (the archive header's 期数). */

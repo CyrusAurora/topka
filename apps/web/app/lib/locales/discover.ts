@@ -5,7 +5,7 @@ import type { Shape } from "./shape.ts";
 export const zh = {
   // The project page's lower block (handover 2.9)
   awaitingTitle: "待证实的风声",
-  awaitingIntro: "这些是从渠道发现的线索，还没有保住可核查的原文，不能算更新。",
+  awaitingIntro: "这些是从渠道发现的线索，还没拿到可以核对的原文，不算更新。",
   awaitingEmpty: "现在没有待证的风声。",
   awaitingChip: "待证",
   invalidUrl: "链接无效，永远不会晋升",
@@ -90,7 +90,7 @@ export const zh = {
 
 export const en: Shape<typeof zh> = {
   awaitingTitle: "Unconfirmed signals",
-  awaitingIntro: "Leads found through discovery channels. No checkable original has been saved for them yet, so they do not count as updates.",
+  awaitingIntro: "Leads found through discovery channels. Their originals have not been fetched yet, so they do not count as updates.",
   awaitingEmpty: "No unconfirmed signals right now.",
   awaitingChip: "Unconfirmed",
   invalidUrl: "Invalid link: never promoted",

@@ -5,7 +5,7 @@ The tutorial and the README are in Chinese and English; everything else is in En
 ## Use Topka
 
 - [Tutorial](tutorial.en.md) ([简体中文](tutorial.md)): from a fresh clone to cards on screen in about 30 minutes, no API key.
-- [Online demo](online-demo.md): what the demo at cyrusaurora.github.io/topka shows and how to publish your own.
+- [Online demo](online-demo.md): what the demo at cyrusaurora.github.io/topka shows and how it is built.
 - [Self-hosting](self-hosting.md): Docker Compose, models and BYOK, HTTPS, upgrades, backups, troubleshooting.
 - [Configuration](configuration.md): every setting.
 - [Sources](sources.md): the six source kinds, filters, caps, the push endpoint.
