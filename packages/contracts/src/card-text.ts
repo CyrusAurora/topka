@@ -5,7 +5,8 @@
 
 /** Full-width punctuation: CJK marks and the full-width forms of ASCII signs. */
 const FULL_WIDTH = "，。：；、！？（）【】「」『』《》〈〉“”‘’…—～·";
-const NO_GAP_AFTER = new RegExp(`[${FULL_WIDTH},:(\\[]$`);
+// ASCII "," and ":" end an English half and still want the space ("Kimodo-Policy: motion…").
+const NO_GAP_AFTER = new RegExp(`[${FULL_WIDTH}(\\[]$`);
 const NO_GAP_BEFORE = new RegExp(`^[${FULL_WIDTH},.:;!?)\\]]`);
 const SPACE_AROUND = new RegExp(`\\s*([${FULL_WIDTH}])\\s*`, "g");
 

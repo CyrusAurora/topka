@@ -106,13 +106,12 @@ test("references: continuations, comments and workspace scripts", () => {
   }
 });
 
-test("rewrites: the public clone, init-env's port, the backup date", () => {
+test("rewrites: the public clone, init-env's port", () => {
   const rows: Array<[string, number | null, string]> = [
     ["git clone https://github.com/CyrusAurora/topka.git && cd topka\nls", null, "true\nls"],
     ["node scripts/init-env.ts --demo", 3300, "node scripts/init-env.ts --port 127.0.0.1:3300 --demo"],
     ["node scripts/init-env.ts          # creates .env", 3300, "node scripts/init-env.ts --port 127.0.0.1:3300          # creates .env"],
     ["node scripts/init-env.ts", null, "node scripts/init-env.ts"],
-    ["gzip -dc topka-YYYY-MM-DD.sql.gz", null, "gzip -dc topka-$(date +%F).sql.gz"],
   ];
   for (const [code, port, want] of rows) assert.equal(rewrite(code, port), want, code);
 });

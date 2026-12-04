@@ -84,6 +84,17 @@ test("no Chinese text in the web app's source outside the zh dictionaries (comme
 
 // Deliberate changes to the Chinese copy made together with the move (old piece → why).
 const ZH_CHANGED: Record<string, string> = {
+  // Trial 2026-11-25 (round 3): reader pages name no server variable, the wizard speaks plainly and counts right.
+  "provider（字母、数字、连字符）": "a key's field is called 「名称」",
+  "个包内来源持续更新。": "the wizard counts picked sources against the pack",
+  "；另有": "same line as above",
+  "重点看": "same line as above (重点看勾选的 N 个来源)",
+  "以下是我理解的跟踪方向，确认后开始跟踪：": "no model is involved in the wizard; no first person",
+  "来源包摘要": "repeated the purpose row",
+  "还没接模型（或 MODEL_CALLS_ENABLED=false），新文章不会被分析，也就不出卡片。": "reader copy names no server variable",
+  "这些是从渠道发现的线索，还没有保住可核查的原文，不能算更新。": "「保住」 was the wrong word",
+  "采集还没开（COLLECT_ENABLED=false），打开后项目才会收到新内容。": "reader copy names no server variable",
+  "采集还没开：在 .env 里设 COLLECT_ENABLED=true，再运行 docker compose up -d。": "reader copy names no server variable",
   // 2026-11-25 review round 2: the AI labels above the cards and in the opened card read as defensive noise.
   "摘要由 AI 生成。": "removed from the masthead",
   "标题和摘要由 AI 生成。": "removed from the project page",

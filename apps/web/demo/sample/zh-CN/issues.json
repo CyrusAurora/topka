@@ -1,0 +1,59 @@
+{
+ "archive": [
+  {
+   "date": "2026-11-24",
+   "no": 6,
+   "titles": [
+    "GlobalFoundries 成为 Atlas 首个非汽车测试客户",
+    "Ego2Sim2Humanoid 用眼镜视频训练 VLA",
+    "QTOP 提升运动跟踪 样本效率高出基线 10%"
+   ]
+  },
+  {
+   "date": "2026-11-17",
+   "no": 5,
+   "titles": [
+    "Kimodo-Policy：运动生成驱动人形移动操作",
+    "DASH：VLA 解耦异步跑满 20Hz",
+    "agentic robotics：重编程时间缩至 2 分钟"
+   ]
+  },
+  {
+   "date": "2026-11-10",
+   "no": 4,
+   "titles": [
+    "NVIDIA 发布 GR00T 2 与 Isaac Lab 3.0",
+    "美团 MR0 模型：RoboTwin 成功率 93.6%",
+    "ForPC 力控框架：推 30 kg 购物车"
+   ]
+  },
+  {
+   "date": "2026-11-09",
+   "no": 3,
+   "titles": [
+    "VLA 梯度路由：隔离非默认最优",
+    "LoopQ 量化基准：简单方法反超"
+   ]
+  },
+  {
+   "date": "2026-11-05",
+   "no": 2,
+   "titles": [
+    "REPAIR：蒸馏 RL 专家，真实任务成功率 100%",
+    "VLALagBench：VLA 延迟，100 ms 可使移动目标任务成功率近乎减半",
+    "LiberAI 发布 Liber-0，220 万小时人类经验预训练"
+   ]
+  },
+  {
+   "date": "2026-11-04",
+   "no": 1,
+   "titles": [
+    "单目视觉人形躲避：G1 实测成功率 85%",
+    "HuG 全身抓取框架：零真实演示 87.5% 成功",
+    "MAPO 人形运动追踪：182 动作全数追踪"
+   ]
+  }
+ ],
+ "issueCount": 7,
+ "contentLang": "zh-CN"
+}

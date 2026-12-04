@@ -16,8 +16,8 @@ HTTPS, backups and upgrades: [self-hosting.md](self-hosting.md).
 - **Docker with Compose v2**: `docker compose version` prints a version. No Node.js or PostgreSQL on the host.
 - **`git`**.
 - **About 3 GB of free disk**. A 2-core / 4 GB machine is enough.
-- **A free port**, 3000 by default, set in `PORT` in `.env`. If 3000 is taken, add
-  `--port 127.0.0.1:3300` to step 1's `init-env.ts` command and open 3300 wherever this page says 3000.
+- **A free port**, 3000 by default, set in `PORT` in `.env`. If 3000 is taken, step 1 picks a free
+  port; use it wherever this page says 3000.
   The site opens on this machine only; for other machines see [HTTPS](self-hosting.md#https-caddy-profile).
 
 The site and the demo content default to Chinese. Add `--locale en` to step 1's `init-env.ts` for an
@@ -30,7 +30,7 @@ English site and English demo stories (the screenshots show the Chinese default)
 <!-- doc-test: run quickstart -->
 ```bash
 git clone https://github.com/CyrusAurora/topka.git && cd topka
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
+docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
 ```
 
 The second command writes `.env` from a throwaway Node container, with random passwords and keys.
@@ -39,12 +39,16 @@ The second command writes `.env` from a throwaway Node container, with random pa
 ```text
 已生成 .env。网站地址：http://localhost:3000（改端口就改 .env 里的 PORT）
 管理员密码：<random>（也写在 .env 的 ADMIN_PASSWORD 里）
-演示：DEMO_SEED=true，启动时写入演示数据；没接模型时「对话」由内置演示模型回答。
+演示账号：demo@example.com，密码 demo-<random>（也写在 .env 的 DEMO_PASSWORD 里）。没接模型时「对话」由内置演示模型回答。
 模型：LLM_API_KEY 还空着。接免费模型或本地 Ollama 见 docs/self-hosting.md#model-connection。
 ```
 
-That is the site address, the admin password, the demo switch and a note that no model key is set yet
-(ignore it for now). Running it again never overwrites an existing `.env`.
+That is the site address, the admin password, the demo account's password and a note that no model
+key is set yet (ignore it for now). If 3000 is taken, a first line says which port it used instead.
+Running it again never overwrites an existing `.env`.
+
+If it fails with `Cannot find module '/app/scripts/init-env.ts'`, Docker cannot see this folder (for
+example, Docker runs on another machine). With Node ≥ 24, run `node scripts/init-env.ts --demo` instead.
 
 ### 2. Start with the demo content
 
@@ -78,14 +82,12 @@ curl -s "http://$(docker compose port web 3000)/api/health"
 ```
 
 ```text
-{"app":"topka","version":"1.0.0","ok":true,"db":"ok","ms":1,"release":"1.0.0"}
+{"app":"topka","version":"1.0.1","ok":true,"db":"ok","ms":1,"release":"1.0.1"}
 ```
 
-Right after start the answer can be empty; wait a few seconds.
+Right after start the answer can be `api unavailable` or empty; wait a few seconds.
 
-### 3. Read the demo password
-
-It is printed once, when the account is created:
+### 3. Check the demo content
 
 <!-- doc-test: run quickstart; retry 180; expect demo: ready -->
 ```bash
@@ -94,28 +96,23 @@ docker compose logs setup | grep demo:
 
 ```text
 setup-1  | demo: ready. Log in at /login as demo@example.com
-setup-1  | demo: password demo-1be4ef872d6d  (shown once; to reset it: add DEMO_PASSWORD=<10+ characters> to .env, run `docker compose up -d`, then `docker compose exec api npm run demo:seed`)
+setup-1  | demo: password demo-1be4ef872d6d (from DEMO_PASSWORD)
 setup-1  | demo: project project:h7e5…, issues written for 2026-11-07, 2026-11-08 and 2026-11-09
 ```
 
-**Write the password down now**: after the restart in part 2 these lines are gone.
-
-To choose your own password:
+The demo password is `DEMO_PASSWORD` in `.env`; every start sets it, so a restart never loses it. To
+change it:
 
 <!-- doc-test: run quickstart; retry 120; expect demo: password -->
 ```bash
-echo 'DEMO_PASSWORD=at-least-10-chars' >> .env
+sed -i 's/^DEMO_PASSWORD=.*/DEMO_PASSWORD=at-least-10-chars/' .env
 docker compose up -d
-docker compose exec api npm run demo:seed     # prints demo: password … (from DEMO_PASSWORD)
+docker compose logs setup | grep 'demo: password'
 ```
-
-For one run only: `docker compose exec -e DEMO_PASSWORD=at-least-10-chars api npm run demo:seed`. If
-`.env` also has a `DEMO_PASSWORD`, the next `docker compose up -d` runs `setup`, which
-sets the password back to the `.env` value.
 
 ### 4. Log in and look
 
-Open <http://localhost:3000/login> and sign in as `demo@example.com`.
+Open <http://localhost:3000/login> and sign in as `demo@example.com` with `DEMO_PASSWORD`.
 
 - **今日** (Today): issue No. 003, three cards, every title starting with `【示例】` ("example").
 - **Click a title**: the summary, the source and a button to copy the original link.
@@ -168,7 +165,7 @@ docker compose up -d
   worker-1  | {"level":"info","msg":"source fetch","source":"rss-github-ai","found":10,"new":8,"revised":0}
   ```
 
-A new feed brings in up to 8 recent items, then only new ones. Without a model the articles get no
+A new feed brings in up to 30 items from the past year (some sources set fewer), then only new ones. Without a model the articles get no
 summary and no cards: part 3.
 
 ## Part 3: your own tracking project
@@ -221,11 +218,12 @@ For a site without demo data, set `DEMO_SEED=false` in `.env` and run `docker co
 | Symptom | Cause | Fix |
 |---|---|---|
 | `required variable POSTGRES_PASSWORD is missing a value` | No `.env` yet, or you are not in the `topka` directory | Run step 1's `init-env` |
-| `Bind for …:3000 failed: port is already allocated` | Something else on the machine uses 3000 | Set `PORT=127.0.0.1:3300` in `.env`, `docker compose up -d`, open 3300 |
+| `failed to bind host port 127.0.0.1:3000/tcp: address already in use` or `Bind for …:3000 failed: port is already allocated` | Something else on the machine uses 3000 | Set `PORT=127.0.0.1:3300` in `.env`, `docker compose up -d`, open 3300 |
+| `Cannot find module '/app/scripts/init-env.ts'` | Docker cannot see this folder | Use Node ≥ 24 on the machine: `node scripts/init-env.ts --demo` |
 | The health `curl` says 200 but the browser shows something else | Another service holds that port | Use step 2's `curl -s "http://$(docker compose port web 3000)/api/health"` |
 | `permission denied while trying to connect to the Docker daemon socket` | Your user may not talk to Docker | Add yourself to the `docker` group and log in again, or prefix the `docker` commands with `sudo` |
 | No `demo:` lines in `logs setup` | `.env` does not have `DEMO_SEED=true` | `docker compose exec api npm run demo:seed` |
-| The demo password is gone | It is printed only when the account is created | Reset it with `DEMO_PASSWORD`, see step 3 (do not skip `docker compose up -d`) |
+| Forgot the demo password | — | It is `DEMO_PASSWORD` in `.env`; to change it see step 3 |
 | Chat input is greyed out | No model and no demo | See part 3 |
 | Sources on for minutes, still 0 items at `/admin/sources` | `COLLECT_ENABLED` not `true`, or no restart after the edit; or the network cannot reach the feeds | Check `.env`, run `docker compose up -d`; behind the mainland-China firewall see [self-hosting.md](self-hosting.md#note-on-deployment-in-mainland-china) |
 

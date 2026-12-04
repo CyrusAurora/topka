@@ -194,9 +194,10 @@ test("G7 the tutorial's sources:only output is the real one, and no '.env not fo
   assert.match(read("Dockerfile"), /: > \/app\/\.env/);
 });
 
-test("G7 the one-off DEMO_PASSWORD warns that a restart puts back the .env password", () => {
-  assert.match(read("docs/tutorial.md"), /-e DEMO_PASSWORD=[^\n]*下次 `docker compose up -d` 时 `setup` 会按 `\.env` 里的值把密码改回去/);
-  assert.match(read("docs/tutorial.en.md"), /-e DEMO_PASSWORD=[\s\S]{0,200}sets the password back to the `\.env` value/);
+test("G7 the demo password survives a restart: it is the .env value, set on every start", () => {
+  assert.match(read("docs/tutorial.md"), /演示密码就是 `\.env` 里的 `DEMO_PASSWORD`，每次启动都按它设置，重启不会丢/);
+  assert.match(read("docs/tutorial.en.md"), /The demo password is `DEMO_PASSWORD` in `\.env`; every start sets it, so a restart never loses it/);
+  assert.doesNotMatch(read("docs/tutorial.md") + read("docs/tutorial.en.md"), /-e DEMO_PASSWORD=/, "no one-off password that a restart would undo");
 });
 
 // --- G8 (scripts/demo.ts; the re-run itself is in tests/demo-seed.test.ts) -----------------------------

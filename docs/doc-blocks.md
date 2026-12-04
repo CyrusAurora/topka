@@ -52,13 +52,12 @@ the suite and is reported as `file:line`. In `quickstart`, a page a reader start
 removed and the tree is reset to its committed state. `docs/alerts.md` continues on the site
 self-hosting left running.
 
-What a suite runs is the page's text with three rewrites, printed at the start of every run:
+What a suite runs is the page's text with two rewrites, printed at the start of every run:
 
 - `git clone https://github.com/CyrusAurora/topka.git && cd topka` becomes nothing: the tree under
   test is the checkout (cloning would test the last published commit instead);
 - `scripts/init-env.ts` gets `--port 127.0.0.1:<port>` (`--port 3300` in CI), so every page is proven
-  to work on a port other than 3000;
-- the backup file name placeholder `YYYY-MM-DD` becomes today's date, as the backup block wrote it.
+  to work on a port other than 3000.
 
 ## Adding or changing a block
 

@@ -1,5 +1,5 @@
-// The online demo's leak scan: what may not appear in the published JSON (scripts/pages-export.ts runs
-// it before writing, scripts/pages-check.ts again in the Pages workflow before deploying). Pure: no I/O.
+// The online demo's leak scan: what may not appear in the JSON it publishes (the sample issues in
+// apps/web/demo/sample; scripts/pages-check.ts runs it in CI and in the Pages workflow). Pure: no I/O.
 export const LEAK_PATTERNS: Array<[string, RegExp]> = [
   ["email address", /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/],
   ["uuid", /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i],
@@ -20,7 +20,7 @@ export function leakScan(files: Record<string, string>, secrets: string[] = [], 
   const problems: string[] = [];
   const needles = [...secrets, ...denyTerms].map((s) => s.trim()).filter((s) => s.length >= 4);
   for (const [path, text] of Object.entries(files)) {
-    if (!/^(meta|today|issues)\.json$|^issues\/\d{4}-\d{2}-\d{2}\.json$/.test(path)) problems.push(`${path}: unexpected file name`);
+    if (!/^((zh-CN|en)\/)?((meta|today|issues)\.json|issues\/\d{4}-\d{2}-\d{2}\.json)$/.test(path)) problems.push(`${path}: unexpected file name`);
     for (const [name, re] of LEAK_PATTERNS) if (re.test(text)) problems.push(`${path}: ${name}`);
     const lower = text.toLowerCase();
     needles.forEach((n, i) => {

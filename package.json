@@ -1,6 +1,6 @@
 {
   "name": "topka",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "MIT",
   "homepage": "https://github.com/CyrusAurora/topka#readme",
   "repository": {
@@ -23,7 +23,6 @@
   "scripts": {
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
     "invite:create": "node --env-file-if-exists=.env scripts/create-invite.ts",
-    "pages:export": "node --env-file-if-exists=.env scripts/pages-export.ts",
     "sources:list": "node --env-file-if-exists=.env scripts/sources.ts list",
     "sources:toggle": "node --env-file-if-exists=.env scripts/sources.ts toggle",
     "sources:only": "node --env-file-if-exists=.env scripts/sources.ts only",

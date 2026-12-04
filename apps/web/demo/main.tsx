@@ -1,6 +1,6 @@
 // The online demo (GitHub Pages): the reader pages of apps/web, with no server. demo-api.ts answers
-// /api/* in the browser. One line on top names the demo and the two ways out; language and time zone
-// live in 设置, as in the real app.
+// /api/* in the browser. One line on top names the demo and the two ways out. The page's language is
+// the published issues' language; the time zone lives in 设置, as in the real app.
 import { StrictMode, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useParams, useSearchParams } from "react-router";
@@ -16,9 +16,11 @@ import { SettingsPage } from "../app/features/settings/settings";
 import { ProjectsOverview } from "../app/features/projects/overview";
 import { GuidedCreation } from "../app/features/projects/guided-creation";
 import { TodayPage } from "../app/features/today/today-view";
+import { AboutView } from "../app/features/about/about-view";
 import { createDemoApi, installDemoFetch, SELF_HOST_URL, type DemoPack, type DemoPrefs } from "./demo-api";
 import { DEMO_STRINGS } from "./demo-strings";
 import { rebaseLinks } from "./links";
+import { sampleData } from "./sample-data";
 
 const BASE = import.meta.env.BASE_URL; // "/topka/" on Pages, "/" locally
 const REPO_URL = "https://github.com/CyrusAurora/topka";
@@ -61,20 +63,23 @@ const PACKS: DemoPack[] = Object.values(packFiles).map((p) => ({
   sources: p.sources.map((s) => ({ id: s.id, name: s.name, publisher: s.publisher ?? null, regions: s.regions ?? ["global"] })),
 }));
 
-const dataCache = new Map<string, Promise<unknown | null>>();
-function data(path: string): Promise<unknown | null> {
-  if (!dataCache.has(path)) {
-    dataCache.set(path, fetch(`${BASE}data/${path}`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+// The sample issues shipped with the demo, one set per language, dated from the visitor's day.
+const fileCache = new Map<string, Promise<unknown | null>>();
+function read(path: string): Promise<unknown | null> {
+  if (!fileCache.has(path)) {
+    fileCache.set(path, fetch(`${BASE}data/${path}`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
   }
-  return dataCache.get(path)!;
+  return fileCache.get(path)!;
 }
+const data = sampleData({ read, lang: () => prefs.locale, timeZone: () => prefs.timeZone });
 
 installDemoFetch(createDemoApi({ data, store: { get: (k) => localStorage.getItem(k), set: (k, v) => localStorage.setItem(k, v) }, prefs: () => prefs, setPrefs, packs: PACKS }));
 
 function DemoBar() {
-  const s = DEMO_STRINGS[usePrefs().locale];
+  const { locale, timeZone } = usePrefs();
+  const s = DEMO_STRINGS[locale];
   const [latest, setLatest] = useState<string | null>(null);
-  useEffect(() => void data("meta.json").then((m) => setLatest((m as { latestIssueDate?: string | null } | null)?.latestIssueDate ?? null)), []);
+  useEffect(() => void data("meta.json").then((m) => setLatest((m as { latestIssueDate?: string | null } | null)?.latestIssueDate ?? null)), [locale, timeZone]);
   return (
     <div className="demo-bar" data-demo-bar="" data-demo-latest={latest ?? undefined}>
       <span className="demo-badge">{s.badge}</span>
@@ -148,12 +153,13 @@ const router = createBrowserRouter([
       { path: "archive", Component: ArchivePage },
       { path: "issue/:date", Component: IssueRoute },
       { path: "chat", Component: ChatRoute },
-      { path: "settings", Component: () => <SettingsPage onDeleted={() => router.navigate("/")} onPrefsChanged={() => undefined} /> },
+      { path: "settings", Component: () => <SettingsPage onDeleted={() => router.navigate("/")} onPrefsChanged={() => undefined} accountDeletion={false} /> },
       { path: "projects", Component: ProjectsOverview },
       { path: "projects/new", Component: GuidedCreation },
       { path: "projects/:projectId", Component: ProjectToday },
       { path: "today/:projectId", Component: ProjectMoved },
-      ...["about", "feedback", "login", "register", "privacy", "terms"].map((path) => ({ path, Component: ServerOnly })),
+      { path: "about", Component: () => <AboutView contact={{ wechatQr: null, feishuQr: null }} stats={null} /> },
+      ...["feedback", "login", "register", "privacy", "terms"].map((path) => ({ path, Component: ServerOnly })),
       { path: "*", Component: NotFound },
     ],
   },

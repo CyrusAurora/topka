@@ -301,10 +301,8 @@ export const GuidedCreation: FC<GuidedCreationProps> = (props) => {
       ),
     );
   } else if (state.step === "naming" && pack) {
-    const first = state.picks.length > 0 ? pack.sources.find((source) => source.id === state.picks[0]) : null;
-    const infoLine = first
-      ? t.infoLinePicked(first.name, first.publisher ?? null, pack.sources.length)
-      : t.infoLineAll(pack.sources.length);
+    const picked = state.picks.filter((id) => pack.sources.some((source) => source.id === id)).length;
+    const infoLine = picked > 0 ? t.infoLinePicked(picked, pack.sources.length) : t.infoLineAll(pack.sources.length);
     body = createElement("div", null,
       createElement("h2", { className: "text-[15px] font-semibold text-ink" }, t.namingTitle),
       createElement("p", { className: "mt-2 text-[13px] leading-relaxed text-ink-2" }, infoLine),
@@ -325,16 +323,12 @@ export const GuidedCreation: FC<GuidedCreationProps> = (props) => {
     );
   } else if (state.step === "confirm" && pack) {
     const setup = setupNotice(state.instance, t);
-    const names = state.picks.map((id) => pack.sources.find((source) => source.id === id)?.name).filter((n): n is string => Boolean(n));
-    const summary = names.length > 0 ? t.summaryPicks(names.join(t.namesJoin)) : t.summaryAll(pack.sources.length);
     body = createElement("div", null,
       createElement("h2", { className: "text-[16px] font-semibold text-ink" }, t.confirmTitle(packLabel(pack, locale))),
       createElement("p", { className: "mt-1 text-[13px] text-ink-3" }, t.confirmSubtitle),
-      createElement("p", { className: "mt-4 text-[13.5px] text-ink-2" }, t.confirmLead),
-      createElement("div", { className: "mt-2 rounded-2xl border border-line bg-surface px-4 py-3" },
+      createElement("div", { className: "mt-4 rounded-2xl border border-line bg-surface px-4 py-3" },
         row(t.targetLabel, target),
         row(t.purposeLabel, purpose),
-        row(t.sourcesSummaryLabel, summary),
       ),
       setup,
       state.createError && createElement("p", { role: "alert", className: "mt-3 text-[12.5px] text-hot" }, state.createError),

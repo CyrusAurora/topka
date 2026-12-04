@@ -13,6 +13,8 @@ export const zh = {
   ackDone: "已记住这次读到的位置。",
   ackFailed: "没能记住位置，请稍后再试。",
   noImportantChange: "无重要变化",
+  notAnalysed: "还没有卡片",
+  notAnalysedDetail: "接上模型后，新文章分析完会出现在这里。",
   noChangeDetail: (basis?: string) =>
     `${basis === "checkpoint" ? "自上次阅读以来，关注的来源里" : basis === "capped" ? "最近 7 天里，关注的来源" : "最近 24 小时里，关注的来源"}没有达到重要更新条件的新内容。`,
   selectedSuffix: " · 精选",
@@ -23,9 +25,9 @@ export const zh = {
   sourcesLine: (linked: number, active: number, since: string, basis?: string) =>
     `关联 ${linked} 个信源 · 开着 ${active} 个 · ${basis === "checkpoint" ? `你上次看过（${since}）以后的更新` : basis === "capped" ? `最多往回 7 天（${since} 起）的更新` : `最近 24 小时（${since} 起）的更新`}`,
   sourcesOff: (off: number, linked: number) => `${linked} 个信源里有 ${off} 个关着，在后台「信源」里打开。`,
-  collectionOff: "采集还没开：在 .env 里设 COLLECT_ENABLED=true，再运行 docker compose up -d。",
+  collectionOff: "这个站点还没开始采集，新文章进不来。",
   sourcesHowTo: "打开信源和采集",
-  analysisOff: "还没接模型（或 MODEL_CALLS_ENABLED=false），新文章不会被分析，也就不出卡片。",
+  analysisOff: "还没接模型，新文章不会分析，也就不出卡片。",
   modelHowTo: "接上模型（有免费和本地方案）",
   // The checkpoint decision table (master design 3.3): one banner per blocking result.
   offline: "没有网络。已保存的内容还能看，联网后自动恢复。",
@@ -82,6 +84,8 @@ export const en: Shape<typeof zh> = {
   ackDone: "Reading position saved.",
   ackFailed: "Could not save your reading position. Try again shortly.",
   noImportantChange: "No important changes",
+  notAnalysed: "No cards yet",
+  notAnalysedDetail: "Once a model is connected, new articles show up here after analysis.",
   noChangeDetail: (basis?: string) =>
     `Nothing new in the sources you follow has met the important-update bar ${basis === "checkpoint" ? "since you last read" : basis === "capped" ? "in the last 7 days" : "in the last 24 hours"}.`,
   selectedSuffix: " · Selected",
@@ -95,9 +99,9 @@ export const en: Shape<typeof zh> = {
   sourcesLine: (linked: number, active: number, since: string, basis?: string) =>
     `${n_(linked, "source")} linked · ${active} switched on · ${basis === "checkpoint" ? `updates since you last read (${since})` : basis === "capped" ? `updates from the last 7 days (since ${since})` : `updates from the last 24 hours (since ${since})`}`,
   sourcesOff: (off: number, linked: number) => `${off} of the ${n_(linked, "source")} ${off === 1 ? "is" : "are"} switched off on this site, so nothing is collected from ${off === 1 ? "it" : "them"} and this project gets no items from ${off === 1 ? "it" : "them"} yet. An admin can switch sources on in Admin → Sources.`,
-  collectionOff: "Collection is off: set COLLECT_ENABLED=true in .env, then run docker compose up -d.",
+  collectionOff: "This site is not collecting yet, so no new articles come in.",
   sourcesHowTo: "Switch sources and collection on",
-  analysisOff: "No model is connected (or MODEL_CALLS_ENABLED=false), so new articles are not analysed and no cards appear.",
+  analysisOff: "No model is connected, so new articles are not analysed and no cards appear.",
   modelHowTo: "Connect a model (free and local options)",
   offline: "You are offline. Saved items are still readable; the page recovers when you are back online.",
   snapshotFailed: "This brief could not be saved, so it cannot be confirmed yet. Refresh to try again.",

@@ -1,0 +1,84 @@
+{
+ "issue": {
+  "date": "2026-11-25",
+  "no": 7,
+  "fixedAt": "2026-11-25T00:35:18.939Z",
+  "hero": false,
+  "ready": true,
+  "items": [
+   {
+    "id": "2026-11-25-1",
+    "position": 1,
+    "title_a": "The ζ0 framework:",
+    "title_b": "humanoids predict two ways and succeed more",
+    "core_a": "Vision and joint trajectories predicted together",
+    "core_b": "raise humanoid success by up to 18.8 points.",
+    "summary": "ζ0 turns a VLA policy into a world action model that predicts visual features and joint trajectories in one shared latent space, trained with dual-response transfer. On seven HumanoidArena tasks it reaches 79.5% on GR00T N1.7 (+9.0) and 63.6% on Ψ0 (+18.8); real-world success reaches 85.0%.",
+    "tag": "world action model",
+    "source": "arXiv",
+    "url": "https://arxiv.org/abs/2611.29277",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-24T05:00:00.000Z",
+    "listedAt": "2026-11-24T08:50:21.295Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   },
+   {
+    "id": "2026-11-25-2",
+    "position": 2,
+    "title_a": "CarlHOI:",
+    "title_b": "unseen constraints without retraining",
+    "core_a": "Counterfactual imagination predicts the team's future;",
+    "core_b": "2–10 humanoids generalise with no retraining.",
+    "summary": "CarlHOI uses a relational latent world model for counterfactual imagination, representing shared objects, robots and obstacles explicitly and training on offline simulation data. Trained with four robots, it generalises to teams of two to ten without retraining and carries loads more reliably across obstacle layouts.",
+    "tag": "multi-humanoid",
+    "source": "arXiv",
+    "url": "https://arxiv.org/abs/2611.29749",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-24T05:00:00.000Z",
+    "listedAt": "2026-11-24T08:52:36.433Z",
+    "hasCopy": true,
+    "overBudget": true,
+    "ledger": "current",
+    "withdrawal": null
+   },
+   {
+    "id": "2026-11-25-3",
+    "position": 3,
+    "title_a": "RoboDream:",
+    "title_b": "an embodied world model synthesises demos",
+    "core_a": "Trajectory execution and scene generation decoupled;",
+    "core_b": "generated data reduces real collection.",
+    "summary": "Toyota Research Institute presented RoboDream, a compositional world model. It anchors rendered robot actions and generates photorealistic demonstrations from explicit scene and object priors, so trajectories can be reused and teleoperation needs no props. Real-robot experiments show the generated data improves downstream policies and cuts real data collection.",
+    "tag": "data synthesis",
+    "source": "Toyota",
+    "url": "http://www.tri.global/research/robodream-compositional-world-models-scalable-robot-data-synthesis",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-23T21:34:13.000Z",
+    "listedAt": "2026-11-24T08:54:09.622Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   }
+  ]
+ },
+ "contentLang": "en"
+}

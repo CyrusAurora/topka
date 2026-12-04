@@ -10,12 +10,13 @@
   gap: 8px;
   max-width: var(--mag-measure);
   margin-inline: auto;
-  padding: 12px 4px 0;
+  padding: 2px 4px 0;
   font-size: 12px;
   line-height: 20px;
   color: var(--ink-3);
 }
-@media (min-width: 961px) { .demo-bar { padding: 24px 0 0; } }
+@media (min-width: 961px) { .demo-bar { padding: 14px 0 0; } }
 .demo-badge { color: var(--accent); font-weight: 600; letter-spacing: 0.02em; }
-.demo-bar a { color: var(--ink-2); text-decoration: none; }
+/* A finger-sized target (44px tall) without making the line any taller to the eye. */
+.demo-bar a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; color: var(--ink-2); text-decoration: none; }
 .demo-bar a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }

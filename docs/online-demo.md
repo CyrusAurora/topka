@@ -3,46 +3,45 @@
 <https://cyrusaurora.github.io/topka/> runs Topka's reader pages as a static site. Nothing to install
 and no account.
 
-- **Today and Archive** are the real daily issues of a running Topka: titles, summaries, sources and
-  links to the originals. The bar at the top shows when the data was last updated.
+- **Today and Archive** show a week of sample issues on embodied AI, in Chinese or English with the
+  page: card titles, summaries, sources and links to the original papers and articles. The newest issue
+  is always today's (the day turns at 08:00, as on a real instance); the others keep their spacing.
 - **Chat** runs the demo model in your browser: answer a few questions and it creates a project.
   Projects and settings stay in your browser.
 - **Accounts, model keys, reminders and feedback** need a server: [self-host](self-hosting.md).
 
-## What is published
+## Where the issues come from
 
-The exporter (`scripts/pages-export.ts`) copies a whitelist of fields from one reader's issues: date,
-number, card titles and summaries, tag, source name, the original link (http/https only), and any
-correction or withdrawal. Project names go out under stand-in ids.
+The sample lives in the repository, `apps/web/demo/sample/<zh-CN|en>/`, in the same shape as the
+reader API's answers: `meta.json`, `today.json` (`/api/me/today`), `issues.json` (`/api/me/issues`)
+and `issues/<date>.json` (`/api/me/issues/:date`). Both languages carry the same issues.
+`apps/web/demo/sample-data.ts` moves every date by the days between the newest sample issue and the
+visitor's day. No server is involved and nothing is fetched from anywhere but the site itself.
 
-Never published: email, account and project ids, article ids, scores, read marks, keys, full text.
-Before writing anything, a leak scan refuses the export if it finds an email address, a UUID, a key or
-token, a private address, a local path, the reader's ids or a term from `--deny FILE`. The Pages
-workflow runs the same scan (`scripts/pages-check.ts`) before deploying.
+`scripts/pages-check.ts` checks the files before every build: only those file names, valid JSON, and
+no email address, UUID, key or token, private address or local path.
 
-## How it updates
+## How it builds
 
-- `.github/workflows/pages.yml` builds `apps/web/demo` with
-  `scripts/build-demo.ts --base /<repo>/ --data <pages-data>` and deploys it on every push to `main`.
-- The data lives on the `pages-data` branch, one commit that each publish replaces.
-- `scripts/pages-publish.sh` runs on the machine of the instance after its daily issue: it exports,
-  and when the issues changed (or the published copy is older than `PAGES_REFRESH_HOURS`, 20 by
-  default) it replaces the `pages-data` commit and starts the workflow. It prints counts only.
+`.github/workflows/pages.yml` runs `scripts/build-demo.ts --base /<repo>/` and deploys it on every push
+to `main` and once a week (issue pages get their own copy of `index.html` for the next 180 days of
+dates, so a direct link answers 200). It costs nothing: GitHub Pages and Actions are free on a public
+repository, and the demo calls no model.
 
-<!-- doc-test: skip needs push access to a Pages repository and a site with the demo reader; the Check job runs the same export and check -->
+Locally:
+
+<!-- doc-test: skip builds the web app and starts Chrome; the Check job runs the same three commands -->
 ```bash
-PAGES_REPO=you/topka PAGES_DEMO_READER=reader@example.com bash scripts/pages-publish.sh --dry-run
+node scripts/pages-check.ts apps/web/demo/sample
+node scripts/build-demo.ts --base /topka/
+node scripts/check-demo.ts --serve apps/web/build-demo --base /topka/
 ```
 
-It costs nothing: GitHub Pages and Actions are free on a public repository, and the export calls no model.
+`check-demo.ts` clicks through the demo in Chrome in both languages (today, past issues, demo Chat to a
+confirmed project, About). Point it at a deployed copy with `--url https://you.github.io/topka/`.
 
-## Publish your own
+## Your own fork
 
-Fork the repository, enable Pages with "GitHub Actions" as the
-source, and run `scripts/pages-publish.sh` with `PAGES_REPO` set to the fork and `PAGES_DEMO_READER` to
-the reader whose issues you are willing to publish. Check the result with
-`node scripts/check-demo.ts --url https://you.github.io/topka/`, which clicks through it in Chrome in both
-languages.
-
-Locally: `node scripts/build-demo.ts --base /topka/ --data DIR` and
-`node scripts/check-demo.ts --serve apps/web/build-demo --base /topka/`.
+Fork the repository and enable Pages with "GitHub Actions" as the source; the next push deploys the
+demo under `/<fork name>/`. To show other issues, replace the files under `apps/web/demo/sample/` (keep
+both languages and the same dates in each).

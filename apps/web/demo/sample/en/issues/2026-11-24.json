@@ -1,0 +1,84 @@
+{
+ "issue": {
+  "date": "2026-11-24",
+  "no": 6,
+  "fixedAt": "2026-11-24T08:47:30.411Z",
+  "hero": false,
+  "ready": true,
+  "items": [
+   {
+    "id": "2026-11-24-1",
+    "position": 1,
+    "title_a": "GlobalFoundries becomes",
+    "title_b": "Atlas's first customer outside cars",
+    "core_a": "Atlas heads for a semiconductor fab,",
+    "core_b": "beyond its parent company's car plants.",
+    "summary": "GlobalFoundries will trial Boston Dynamics' Atlas humanoid in early 2027, its first trial customer outside car manufacturing. The two already run Spot: two robots in the Singapore fab have patrolled 900 km at 99% success. Atlas will take on semiconductor manufacturing tasks; numbers and tasks are not disclosed.",
+    "tag": "humanoid trials",
+    "source": "The Robot Report",
+    "url": "https://www.therobotreport.com/boston-dynamics-atlas-humanoid-lands-first-non-automotive-trial/",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-17T14:49:05.000Z",
+    "listedAt": "2026-11-17T16:10:44.681Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   },
+   {
+    "id": "2026-11-24-2",
+    "position": 2,
+    "title_a": "Ego2Sim2Humanoid",
+    "title_b": "trains a VLA on smart-glasses video",
+    "core_a": "First-person video becomes physical trajectories,",
+    "core_b": "with no teleoperated robot demos.",
+    "summary": "The paper turns first-person smart-glasses video into physical robot training trajectories without teleoperation. It rebuilds collision and visual assets, predicts target contact bands and generates collision-free standing poses. GR00T N1.7 fine-tuned only on this data performs loco-manipulation on a Unitree G1 by itself.",
+    "tag": "sim-to-real",
+    "source": "arXiv",
+    "url": "https://arxiv.org/abs/2611.19196",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-17T05:00:00.000Z",
+    "listedAt": "2026-11-17T08:52:31.345Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   },
+   {
+    "id": "2026-11-24-3",
+    "position": 3,
+    "title_a": "QTOP improves motion tracking:",
+    "title_b": "10% more sample-efficient than baselines",
+    "core_a": "Quantile advantage estimates",
+    "core_b": "ease interference in multi-task learning.",
+    "summary": "QTOP adds a conditional quantile advantage estimate over state and reference-motion pairs to improve sample efficiency. On humanoid motion tracking it beats on- and off-policy reinforcement-learning baselines by up to 10%. At moderate GPU-hour budgets, dataset size barely affects performance.",
+    "tag": "whole-body control",
+    "source": "arXiv",
+    "url": "https://arxiv.org/abs/2611.20791",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-17T05:00:00.000Z",
+    "listedAt": "2026-11-17T08:55:12.464Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   }
+  ]
+ },
+ "contentLang": "en"
+}

@@ -1,0 +1,84 @@
+{
+ "issue": {
+  "date": "2026-11-04",
+  "no": 1,
+  "fixedAt": "2026-11-04T00:01:18.814Z",
+  "hero": false,
+  "ready": true,
+  "items": [
+   {
+    "id": "2026-11-04-1",
+    "position": 1,
+    "title_a": "Humanoid dodging with one camera:",
+    "title_b": "85% success on a real G1",
+    "core_a": "Perception and control kept apart,",
+    "core_b": "so the humanoid can dodge in motion.",
+    "summary": "The team built an agile dodging system that pairs onboard monocular vision with whole-body control. In simulation it dodges objects thrown at 6 m/s from 5 m in 97.8% to 100% of trials; on a real Unitree G1 a single throw is dodged more than 85% of the time.",
+    "tag": "whole-body control",
+    "source": "arXiv",
+    "url": "https://arxiv.org/abs/2611.01197",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-03T05:00:00.000Z",
+    "listedAt": "2026-11-03T12:10:29.637Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   },
+   {
+    "id": "2026-11-04-2",
+    "position": 2,
+    "title_a": "HuG whole-body grasping:",
+    "title_b": "87.5% success with no real demos",
+    "core_a": "73% of unstable samples filtered out;",
+    "core_b": "trained in simulation only.",
+    "summary": "HuG runs a perceive–align–grasp pipeline and treats gaze as a decision variable. Training drops the 73% of feasible samples that would lose balance. Trained purely in simulation, it reaches 87.5% real-world success on multi-level shelves and extrapolates to lower heights it never saw.",
+    "tag": "sim-to-real",
+    "source": "arXiv",
+    "url": "https://arxiv.org/abs/2611.01659",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-03T05:00:00.000Z",
+    "listedAt": "2026-11-03T11:09:09.686Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   },
+   {
+    "id": "2026-11-04-3",
+    "position": 3,
+    "title_a": "MAPO humanoid motion tracking:",
+    "title_b": "all 182 motions tracked",
+    "core_a": "Router and experts optimised in turn",
+    "core_b": "make the MoE policy stable.",
+    "summary": "MAPO alternates between optimising the router and the experts, avoiding the divergence misestimate in mixture-of-experts policy gradients. Against PPO+MoE it tracks 182 motions the baseline fails on, with the highest tracking success and the lowest error on most metrics.",
+    "tag": "motion tracking",
+    "source": "arXiv",
+    "url": "https://arxiv.org/abs/2611.02613",
+    "score": null,
+    "project": {
+     "id": "demo-1",
+     "slug": "demo-1",
+     "target": "Embodied AI"
+    },
+    "publishedAt": "2026-11-03T05:00:00.000Z",
+    "listedAt": "2026-11-03T10:32:12.722Z",
+    "hasCopy": true,
+    "overBudget": false,
+    "ledger": "current",
+    "withdrawal": null
+   }
+  ]
+ },
+ "contentLang": "en"
+}

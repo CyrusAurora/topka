@@ -5,6 +5,7 @@
 import { tag } from "./setup.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { createServer } from "node:net";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -236,8 +237,30 @@ test("F3 init-env runs in a fresh clone before npm ci, writes PORT once and prin
     assert.equal((again as { code: number }).code, 1);
     assert.match((again as { stderr: string }).stderr, /密码和密钥保持不变/);
     rmSync(path.join(dir, ".env"));
+    // Without --port a taken default moves to a free port (and says so); a taken --port is refused.
+    const busy = createServer();
+    await new Promise<void>((r) => busy.listen(0, "127.0.0.1", r));
+    const taken = (busy.address() as { port: number }).port;
+    try {
+      const refused = await run(process.execPath, ["scripts/init-env.ts", "--locale", "en", "--port", `127.0.0.1:${taken}`], { cwd: dir, env }).catch((e: { code: number; stderr: string }) => e);
+      assert.equal((refused as { code: number }).code, 1);
+      assert.match((refused as { stderr: string }).stderr, new RegExp(`127\\.0\\.0\\.1:${taken} is already in use`));
+      assert.ok(!existsSync(path.join(dir, ".env")), "nothing written when the port is refused");
+    } finally {
+      busy.close();
+    }
+    const free3000 = await new Promise<boolean>((resolve) => {
+      const s = createServer().once("error", () => resolve(false));
+      s.listen(3000, "127.0.0.1", () => s.close(() => resolve(true)));
+    });
     const en = await run(process.execPath, ["scripts/init-env.ts", "--locale", "en"], { cwd: dir, env });
-    assert.match(en.stdout, /Site address: http:\/\/localhost:3000/);
+    if (free3000) assert.match(en.stdout, /Site address: http:\/\/localhost:3000/);
+    else {
+      const moved = /Port 3000 is in use; using (\d+)\./.exec(en.stdout);
+      assert.ok(moved, en.stdout);
+      assert.match(en.stdout, new RegExp(`Site address: http://localhost:${moved[1]}`));
+      assert.match(readFileSync(path.join(dir, ".env"), "utf8"), new RegExp(`^PORT=127\\.0\\.0\\.1:${moved[1]}$`, "m"));
+    }
     assert.match(readFileSync(path.join(dir, ".env"), "utf8"), /^SITE_LOCALE=en$/m);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -257,21 +280,18 @@ test("F3 README and tutorials set the port in .env and check health on this stac
 
 // --- F4: the DEMO_PASSWORD reset ------------------------------------------------------------------
 
-test("F4 every DEMO_PASSWORD reset instruction recreates the containers before demo:seed", () => {
+test("F4 the demo password lives in .env; every way to change it starts the stack again", () => {
   const script = read("scripts/demo.ts");
-  assert.match(script, /add DEMO_PASSWORD=<10\+ characters> to \.env, run `docker compose up -d`, then `docker compose exec api npm run demo:seed`/);
+  assert.match(script, /put DEMO_PASSWORD=<10\+ characters> in \.env and start again with `docker compose up -d`, or without Docker `node --env-file=\.env scripts\/demo\.ts`/);
   for (const f of ["README.md", "README.en.md", "docs/tutorial.md", "docs/tutorial.en.md"]) {
     const text = read(f);
+    assert.match(text, /`DEMO_PASSWORD`/, `${f} names the password's place`);
     let checked = 0;
-    for (const m of text.matchAll(/DEMO_PASSWORD=/g)) {
-      if (text.slice(Math.max(0, m.index - 3), m.index) === "-e ") continue; // passed to that one run
-      const rest = text.slice(m.index, m.index + 400);
-      const seedAt = rest.indexOf("demo:seed");
-      if (seedAt < 0) continue;
+    for (const m of text.matchAll(/sed -i 's\/\^DEMO_PASSWORD|`DEMO_PASSWORD`[^\n|]*\|?[^\n]*up -d/g)) {
       checked++;
-      assert.ok(rest.slice(0, seedAt).includes("docker compose up -d"), `${f}: ${rest.slice(0, seedAt + 9)}`);
+      assert.ok(text.slice(m.index, m.index + 300).includes("docker compose up -d"), `${f}: ${text.slice(m.index, m.index + 120)}`);
     }
-    assert.ok(checked > 0, `${f} explains the reset`);
+    assert.ok(checked > 0, `${f} explains the change`);
   }
 });
 

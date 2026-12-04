@@ -15,7 +15,7 @@ HTTPS、备份和升级见 [self-hosting.md](self-hosting.md)。
 - **Docker 和 Compose v2**：`docker compose version` 能打出版本号就行。不用装 Node.js 或 PostgreSQL。
 - **`git`**。
 - **大约 3 GB 磁盘**放镜像。2 核 4 GB 的机器就够。
-- **一个空闲端口**，默认 3000，设置在 `.env` 的 `PORT`。3000 被占就在第 1 步的 `init-env.ts` 后面加 `--port 127.0.0.1:3300`，下文的 3000 换成 3300。站点只在本机能打开；给别的机器用见 [HTTPS](self-hosting.md#https-caddy-profile)。
+- **一个空闲端口**，默认 3000，设置在 `.env` 的 `PORT`。3000 被占时第 1 步会换一个空闲端口，下文的 3000 换成它打印的端口。站点只在本机能打开；给别的机器用见 [HTTPS](self-hosting.md#https-caddy-profile)。
 
 ## 第一部分：演示站点
 
@@ -24,7 +24,7 @@ HTTPS、备份和升级见 [self-hosting.md](self-hosting.md)。
 <!-- doc-test: run quickstart -->
 ```bash
 git clone https://github.com/CyrusAurora/topka.git && cd topka
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
+docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
 ```
 
 第二条命令在临时的 Node 容器里生成 `.env`，密码和密钥都是随机的。`--demo` 打开演示数据。它会打印：
@@ -32,11 +32,13 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-sli
 ```text
 已生成 .env。网站地址：http://localhost:3000（改端口就改 .env 里的 PORT）
 管理员密码：（一串随机字符）（也写在 .env 的 ADMIN_PASSWORD 里）
-演示：DEMO_SEED=true，启动时写入演示数据；没接模型时「对话」由内置演示模型回答。
+演示账号：demo@example.com，密码 demo-（一串随机字符）（也写在 .env 的 DEMO_PASSWORD 里）。没接模型时「对话」由内置演示模型回答。
 模型：LLM_API_KEY 还空着。接免费模型或本地 Ollama 见 docs/self-hosting.md#model-connection。
 ```
 
-最后一行先不用管。再跑一次不会覆盖已有的 `.env`。
+3000 端口被占时，第一行前面会多一行「3000 端口已被占用，改用 3300。」。最后一行先不用管。再跑一次不会覆盖已有的 `.env`。
+
+报 `Cannot find module '/app/scripts/init-env.ts'` 说明 Docker 看不到当前目录（比如 Docker 跑在另一台机器上）。装了 Node ≥ 24 就直接运行 `node scripts/init-env.ts --demo`。
 
 ### 2. 带着演示数据启动
 
@@ -68,14 +70,12 @@ curl -s "http://$(docker compose port web 3000)/api/health"
 ```
 
 ```text
-{"app":"topka","version":"1.0.0","ok":true,"db":"ok","ms":1,"release":"1.0.0"}
+{"app":"topka","version":"1.0.1","ok":true,"db":"ok","ms":1,"release":"1.0.1"}
 ```
 
-刚启动时可能是空响应，等几秒再试。
+刚启动时可能返回 `api unavailable` 或空响应，等几秒再试。
 
-### 3. 拿到演示密码
-
-密码只在第一次创建账号时打印一次：
+### 3. 确认演示数据写好了
 
 <!-- doc-test: run quickstart; retry 180; expect demo: ready -->
 ```bash
@@ -84,26 +84,22 @@ docker compose logs setup | grep demo:
 
 ```text
 setup-1  | demo: ready. Log in at /login as demo@example.com
-setup-1  | demo: password demo-1be4ef872d6d  (shown once; to reset it: add DEMO_PASSWORD=<10+ characters> to .env, run `docker compose up -d`, then `docker compose exec api npm run demo:seed`)
+setup-1  | demo: password demo-1be4ef872d6d (from DEMO_PASSWORD)
 setup-1  | demo: project project:h7e5…, issues written for 2026-11-07, 2026-11-08 and 2026-11-09
 ```
 
-**现在就记下密码**，第二部分重启后这几行日志就没了。
-
-自己定密码：
+演示密码就是 `.env` 里的 `DEMO_PASSWORD`，每次启动都按它设置，重启不会丢。换密码：
 
 <!-- doc-test: run quickstart; retry 120; expect demo: password -->
 ```bash
-echo 'DEMO_PASSWORD=至少10个字符' >> .env
+sed -i 's/^DEMO_PASSWORD=.*/DEMO_PASSWORD=至少10个字符/' .env
 docker compose up -d
-docker compose exec api npm run demo:seed     # 打印 demo: password …（from DEMO_PASSWORD）
+docker compose logs setup | grep 'demo: password'
 ```
-
-或者不改 `.env`，只对这一次生效：`docker compose exec -e DEMO_PASSWORD=至少10个字符 api npm run demo:seed`。如果 `.env` 里也有 `DEMO_PASSWORD`，下次 `docker compose up -d` 时 `setup` 会按 `.env` 里的值把密码改回去。
 
 ### 4. 登录，看一眼
 
-打开 <http://localhost:3000/login>（换了端口就用 init-env 打印的地址），用 `demo@example.com` 和刚才的密码登录。
+打开 <http://localhost:3000/login>（换了端口就用 init-env 打印的地址），用 `demo@example.com` 和 `DEMO_PASSWORD` 登录。
 
 **看到这些就成了：**
 
@@ -156,7 +152,7 @@ docker compose up -d
   worker-1  | {"level":"info","msg":"source fetch","source":"rss-github-ai","found":10,"new":8,"revised":0}
   ```
 
-新信源第一次最多收 8 条最近的文章，之后只收新的。没有模型，文章不会有摘要，也不会出卡片，见第三部分。
+新信源第一次最多收 30 条一年内的文章（有的信源设得更少），之后只收新的。没有模型，文章不会有摘要，也不会出卡片，见第三部分。
 
 ## 第三部分：建你自己的跟踪项目
 
@@ -201,11 +197,12 @@ docker compose down -v   # 停掉所有容器，并删除数据库卷
 | 症状 | 原因 | 处理 |
 |---|---|---|
 | `required variable POSTGRES_PASSWORD is missing a value` | 还没生成 `.env`，或者不在 `topka` 目录里 | 回到第 1 步跑 `init-env` |
-| `Bind for …:3000 failed: port is already allocated` | 本机别的程序在用 3000 | `.env` 里改成 `PORT=127.0.0.1:3300`，`docker compose up -d`，打开 3300 |
+| `failed to bind host port 127.0.0.1:3000/tcp: address already in use` 或 `Bind for …:3000 failed: port is already allocated` | 本机别的程序在用 3000 | `.env` 里改成 `PORT=127.0.0.1:3300`，`docker compose up -d`，打开 3300 |
+| `Cannot find module '/app/scripts/init-env.ts'` | Docker 看不到当前目录 | 用宿主机的 Node ≥ 24：`node scripts/init-env.ts --demo` |
 | `curl` 健康检查是 200，浏览器里却不是 Topka | 问到了占着那个端口的别的服务 | 用第 2 步的 `curl -s "http://$(docker compose port web 3000)/api/health"` |
 | `permission denied while trying to connect to the Docker daemon socket` | 当前用户没有 Docker 权限 | 把用户加进 `docker` 组后重新登录，或者每条 `docker` 命令前加 `sudo` |
 | `logs setup` 里没有 `demo:` 那几行 | `.env` 里不是 `DEMO_SEED=true` | `docker compose exec api npm run demo:seed` |
-| 演示密码找不到了 | 密码只在第一次创建账号时打印 | 用 `DEMO_PASSWORD` 重设，见第 3 步（别漏了 `docker compose up -d`） |
+| 忘了演示密码 | — | 看 `.env` 里的 `DEMO_PASSWORD`；换密码见第 3 步 |
 | 「对话」输入框是灰的 | 没接模型，也没开演示 | 见第三部分 |
 | 打开信源几分钟了，`/admin/sources` 里还是 0 条 | `COLLECT_ENABLED` 没改成 `true`，或者改完没重启；也可能是网络到不了海外 | 检查 `.env` 后再 `docker compose up -d`；国内网络见 [self-hosting.md](self-hosting.md#note-on-deployment-in-mainland-china) |
 

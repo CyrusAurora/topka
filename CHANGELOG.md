@@ -5,6 +5,31 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-04
+
+Fixes from a fresh install by someone new to Topka.
+
+- **First start**: `init-env` checks the ports. A taken 3000 (or API 3001 without Docker) moves to a
+  free one and prints the address; a taken `--port` stops with an error. It also writes the demo
+  account's password to `.env` as `DEMO_PASSWORD`, so it survives a restart.
+- **Docs**: the troubleshooting tables quote both wordings of the "port in use" error and the
+  `Cannot find module` error of `docker run` (with the plain Node fallback). "Running without Docker"
+  covers `API_PORT`, `API_BASE_URL` and the demo seed. The health check's first answer, the size of a
+  new source's first import, the restore command and the source counts now match what you see.
+  `LOCAL_ROUTER_URL`, which nothing read, is gone; `*.sql.gz` backups are git-ignored.
+- **Setup log**: one line, how many sources are in the database and how many are switched on.
+- **Sources**: the InfoQ China feed moved to `https://www.infoq.cn/feed.xml`.
+- **Wizard**: the summary step counts the sources you picked against the pack, no longer repeats the
+  pack summary under the purpose, and speaks plainly instead of "here is what I understood".
+- **Reader pages**: no environment variable names; a project without a model says it has no cards yet
+  rather than "no important change"; Archive shows whole titles; Settings has the dark/light switch,
+  which phones had nowhere else; a key's field is called "Name"; on phones Chat scrolls to new
+  questions so their options are not under the input bar.
+- **Online demo**: it ships its own sample issues, a week on embodied AI in Chinese and in English,
+  with the newest one always today's. English visitors read English cards, About opens, and the links
+  in the top line are easier to tap.
+- English card titles keep the space after a colon or comma.
+
 ## [1.0.0] - 2026-11-25
 
 The first release of Topka: a self-hosted daily brief. Tell it what to watch; every morning at 8 it
@@ -33,5 +58,6 @@ picks up to three items from your own sources, each linked to the original.
 - **Signed releases**: release files and the image carry SLSA Build L3 provenance, GitHub
   attestations and SBOMs (docs/release.md).
 
-[Unreleased]: https://github.com/CyrusAurora/topka/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/CyrusAurora/topka/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/CyrusAurora/topka/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/CyrusAurora/topka/releases/tag/v1.0.0

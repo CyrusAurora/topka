@@ -251,10 +251,14 @@ export const TodayPage: FC<TodayPageProps> = (props) => {
     else if (result === "partial-coverage") banners.push(banner("status", t.today.partialCoverage(required.map((s) => s.name).join(t.today.listSeparator)), result));
     else if (result === "abstained-impact") banners.push(banner("status", t.today.abstained(v.unassessed ?? v.awaitingAnalysis), result));
 
+    // Nothing analysed at all is not "no important change": say what is missing instead.
+    const unanalysed = v.sources.analysisOn === false;
+    const emptyTitle = unanalysed ? t.today.notAnalysed : zhOr(v.emptyState?.title, t.today.noImportantChange);
+    const emptyDetail = unanalysed ? t.today.notAnalysedDetail : zhOr(v.emptyState?.detail, t.today.noChangeDetail(v.window?.basis));
     const list = v.items.length === 0
-      ? createElement("section", { role: "status", "aria-label": zhOr(v.emptyState?.title, t.today.noImportantChange), className: "rounded-2xl border border-line bg-surface px-4 py-6 text-center" },
-          createElement("div", { className: "text-[16px] font-semibold text-ink" }, zhOr(v.emptyState?.title, t.today.noImportantChange)),
-          createElement("p", { className: "mt-2 text-[13.5px] leading-relaxed text-ink-3" }, zhOr(v.emptyState?.detail, t.today.noChangeDetail(v.window?.basis))),
+      ? createElement("section", { role: "status", "aria-label": emptyTitle, className: "rounded-2xl border border-line bg-surface px-4 py-6 text-center" },
+          createElement("div", { className: "text-[16px] font-semibold text-ink" }, emptyTitle),
+          createElement("p", { className: "mt-2 text-[13.5px] leading-relaxed text-ink-3" }, emptyDetail),
         )
       : createElement("ol", { className: "flex flex-col gap-3" },
           v.items.map((item, i) => {

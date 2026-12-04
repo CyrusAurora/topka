@@ -6,7 +6,8 @@
 import { projectHref } from "../projects/overview.ts";
 import { createElement, useState, type FC, type ReactElement } from "react";
 import { bodyOf, phaseOf, useReaderData, type Responses } from "../../lib/reader-data.ts";
-import { messages, problemMessage, textLang, useLocale, useT, type UiLocale } from "../../lib/i18n.ts";
+import { chromeStrings, messages, problemMessage, textLang, useLocale, useT, type UiLocale } from "../../lib/i18n.ts";
+import { resolvedTheme, setThemePreference, useThemePreference, type ThemePreference } from "../../lib/local-state.ts";
 import { zh } from "../../lib/locales/settings.ts";
 
 export interface SettingsAccount {
@@ -96,6 +97,8 @@ export interface SettingsPageProps {
   onDeleted?: () => void;
   /** After the language or time zone changes: the page is drawn again in it (default: reload). */
   onPrefsChanged?: () => void;
+  /** Whether the account can be deleted here (not in the online demo). */
+  accountDeletion?: boolean;
 }
 
 /** The IANA zones this browser knows, with the reader's current one kept even if it is not listed. */
@@ -108,6 +111,8 @@ export function timeZoneOptions(current: string): string[] {
 
 export const SettingsPage: FC<SettingsPageProps> = (props) => {
   const t = useT().settings;
+  const chrome = chromeStrings(useLocale());
+  const theme = useThemePreference();
   const locale = useLocale();
   const doFetch = props.fetchImpl ?? fetch.bind(globalThis);
   const { data, reload } = useReaderData(SETTINGS_PATHS, props.fetchImpl);
@@ -331,6 +336,22 @@ export const SettingsPage: FC<SettingsPageProps> = (props) => {
           }, timeZoneOptions(v.account?.timezone ?? "Asia/Shanghai").map((z) => createElement("option", { key: z, value: z }, z))),
         ),
         createElement("p", { className: "settings-note" }, t.timeZoneHint),
+        // Phones have no sidebar, so the appearance switch lives here too.
+        createElement("div", { className: "settings-row" },
+          createElement("span", { id: "theme-label" }, chrome.appearance),
+          createElement("div", { className: "v settings-seg", role: "group", "aria-labelledby": "theme-label" },
+            ([["dark", chrome.dark], [null, chrome.system], ["light", chrome.light]] as const).map(([pref, label]) =>
+              createElement("button", {
+                key: pref ?? "system",
+                type: "button",
+                "aria-pressed": theme === pref,
+                onClick: () => {
+                  setThemePreference(pref as ThemePreference);
+                  document.documentElement.setAttribute("data-theme", resolvedTheme(pref as ThemePreference));
+                },
+              }, label)),
+          ),
+        ),
         localeState.kind === "ok" ? createElement("p", { role: "status", className: "settings-msg ok" }, t.localeSaved) : null,
         localeState.kind === "err" ? createElement("p", { role: "alert", className: "settings-msg err" }, t.localeFailed) : null,
         createElement("div", { className: "settings-row" },
@@ -403,7 +424,7 @@ export const SettingsPage: FC<SettingsPageProps> = (props) => {
         projRows,
       ),
 
-      createElement("section", { className: "settings-section danger" },
+      props.accountDeletion === false ? null : createElement("section", { className: "settings-section danger" },
         createElement("h2", null, t.deleteHeading),
         createElement("p", { className: "settings-note" }, t.deleteLead),
         delState === "done"

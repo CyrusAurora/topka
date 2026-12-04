@@ -1,5 +1,5 @@
 // The online demo (apps/web/demo, GitHub Pages): its in-browser API answers the reader pages from the
-// exported JSON, runs the demo model's Chat to a confirmed project in both languages, keeps everything
+// shipped sample issues, dated from the visitor's day, runs the demo model's Chat to a confirmed project in both languages, keeps everything
 // in the browser, and answers whatever needs a server with a "demo" problem in the page's language.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -9,6 +9,9 @@ import { DEMO_STRINGS } from "../demo/demo-strings.ts";
 import { appPath, withBase } from "../demo/links.ts";
 import { contentLangAttr } from "../app/features/magazine/view.ts";
 import { CJK } from "./cjk-scan.ts";
+import { daysBetween, issueDay, sampleData, shiftDates, shiftDay } from "../demo/sample-data.ts";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { joinHalves } from "@topka/contracts/card-text";
 
 const ISSUE = {
   date: "2026-11-17", no: 14, fixedAt: "2026-11-17T00:00:00.000Z", hero: false, ready: true,
@@ -158,4 +161,50 @@ test("links: root paths move under the Pages base, and only same-site paths are 
 test("the demo line is one line in either language, and its English has no Chinese", () => {
   for (const v of Object.values(DEMO_STRINGS.en)) assert.doesNotMatch(String(v), CJK, String(v));
   assert.deepEqual([DEMO_STRINGS["zh-CN"].badge, DEMO_STRINGS["zh-CN"].selfHost, DEMO_STRINGS["zh-CN"].source], ["在线体验", "自己部署", "源代码"]);
+});
+
+test("sample dates follow the visitor's day: the newest issue is today from 08:00, gaps and times kept", async () => {
+  assert.equal(issueDay(Date.parse("2026-12-04T23:59:00Z"), "Asia/Taipei"), "2026-12-04"); // 07:59 on the 5th in Taipei
+  assert.equal(issueDay(Date.parse("2026-12-05T00:00:00Z"), "Asia/Taipei"), "2026-12-05");
+  assert.equal(shiftDay("2026-11-30", 2), "2026-12-02");
+  assert.equal(daysBetween("2026-11-25", "2026-12-04"), 9);
+  assert.deepEqual(shiftDates({ date: "2026-11-24", at: "2026-11-24T05:00:00.000Z", id: "2026-11-24-3", url: "https://arxiv.org/abs/2611.20791", n: 3 }, 9),
+    { date: "2026-12-03", at: "2026-12-03T05:00:00.000Z", id: "2026-12-03-3", url: "https://arxiv.org/abs/2611.20791", n: 3 });
+  const files: Record<string, unknown> = {
+    "en/meta.json": { latestIssueDate: "2026-11-25", contentLang: "en" },
+    "en/issues/2026-11-17.json": { issue: { date: "2026-11-17", fixedAt: "2026-11-17T00:35:00.000Z" } },
+    "zh-CN/meta.json": { latestIssueDate: "2026-11-25", contentLang: "zh-CN" },
+  };
+  let lang: "en" | "zh-CN" = "en";
+  const data = sampleData({ read: async (p) => (p in files ? structuredClone(files[p]) : null), lang: () => lang, timeZone: () => "Asia/Taipei", now: () => Date.parse("2026-12-04T02:00:00Z") });
+  assert.deepEqual(await data("meta.json"), { latestIssueDate: "2026-12-04", contentLang: "en" });
+  // Nine days on: the issue of the 17th is the one of the 26th, a week and a day before today.
+  assert.deepEqual(await data("issues/2026-11-26.json"), { issue: { date: "2026-11-26", fixedAt: "2026-11-26T00:35:00.000Z" } });
+  assert.equal(await data("issues/2026-11-17.json"), null);
+  lang = "zh-CN";
+  assert.equal(((await data("meta.json")) as { contentLang: string }).contentLang, "zh-CN");
+});
+
+test("the shipped sample: the same issues in both languages, English without Chinese, archive titles whole", () => {
+  const dir = new URL("../demo/sample/", import.meta.url);
+  const read = (p: string) => JSON.parse(readFileSync(new URL(p, dir), "utf8"));
+  const list = (lang: string) => readdirSync(new URL(`${lang}/issues/`, dir)).sort();
+  assert.deepEqual(list("en"), list("zh-CN"));
+  assert.ok(list("en").length >= 5, "a week of issues");
+  for (const lang of ["en", "zh-CN"]) {
+    const meta = read(`${lang}/meta.json`);
+    assert.equal(meta.contentLang, lang);
+    assert.equal(`${meta.latestIssueDate}.json`, list(lang).at(-1));
+    for (const f of list(lang)) {
+      const { issue } = read(`${lang}/issues/${f}`);
+      assert.ok(issue.items.length >= 1 && issue.items.length <= 3);
+      for (const it of issue.items) assert.match(it.url, /^https?:\/\//);
+      if (lang === "en") assert.doesNotMatch(JSON.stringify(issue.items.map((it: Record<string, unknown>) => [it.title_a, it.title_b, it.core_a, it.core_b, it.summary, it.tag, it.project])), CJK, `${f} is English`);
+    }
+    for (const a of read(`${lang}/issues.json`).archive) {
+      const { issue } = read(`${lang}/issues/${a.date}.json`);
+      assert.deepEqual(a.titles, issue.items.map((it: { title_a: string; title_b: string }) => joinHalves(it.title_a, it.title_b)), `${lang} ${a.date}: whole titles`);
+    }
+  }
+  assert.equal(existsSync(new URL("en/issues.json", dir)), true);
 });

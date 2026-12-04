@@ -261,7 +261,7 @@ test("opened: only an article of one of the user's issues, idempotent, visible i
   assert.equal((await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM user_issue_reads WHERE user_id = ${u.userId} AND article_id = ${stranger}`)[0]!.n, 0, "no read row for a stranger article");
 });
 
-test("card copy rides on the issue: readIssue serves it and the archive shows title_a", async () => {
+test("card copy rides on the issue: readIssue serves it and the archive shows the whole title", async () => {
   const u = await reader("copy", "203.0.113.79");
   const ids: string[] = [];
   for (const [i, score] of [91, 84, 62].entries()) ids.push(await item(u.source, u.project, score, new Date(N1.getTime() - (i + 1) * 20 * 60_000), `copy #${i + 1}`));
@@ -279,7 +279,7 @@ test("card copy rides on the issue: readIssue serves it and the archive shows ti
   await sql`INSERT INTO issue_card_copy (project_id, article_id, prompt_version, title_a, title_b, core_a, core_b, summary, tag, source_short, over_budget)
             VALUES (${u.project}, ${ids[2]}, 'test', ${`头条三 ${T}`}, '', ${"核心三甲。"}, '', ${`摘要三 ${T}`}, '', '', false)`;
   assert.equal((await readIssue(u.userId, DAY1))!.ready, true, "every item now has copy");
-  assert.deepEqual((await listArchive(u.userId))[0], { date: DAY1, no: 1, titles: [`头条一 ${T}`, `头条二 ${T}`, `头条三 ${T}`] });
+  assert.deepEqual((await listArchive(u.userId))[0], { date: DAY1, no: 1, titles: [`头条一 ${T} Microduck`, `头条二 ${T}`, `头条三 ${T}`] });
 });
 
 test("the API serves the issue snapshot and the archive to the signed-in user only", async () => {

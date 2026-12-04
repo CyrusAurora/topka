@@ -1,7 +1,8 @@
-// Clicks through the online demo in a real browser, in English and Chinese, and fails on anything a
-// visitor would notice: the latest real issue missing or under the wrong date, internal links that do
-// not load, source links that are not plain web links, a demo chat that does not answer, console
-// errors, or Chinese in the English page chrome (the issue copy itself is marked with lang).
+// Clicks through the online demo in a real browser, as an English and as a Chinese visitor, and fails on
+// anything a visitor would notice: the page or its issues not in the visitor's language, the newest
+// sample issue missing or not under today's date, internal links that do not load, source links that are
+// not plain web links, a demo chat that does not answer, console errors, or Chinese in an English page
+// chrome (the issue copy itself is marked with lang).
 //   node scripts/check-demo.ts --url https://cyrusaurora.github.io/topka/ [--shots DIR]
 //   node scripts/check-demo.ts --serve apps/web/build-demo --base /topka/      (a local Pages stand-in)
 // Chrome: CHROME_PATH (default /usr/bin/google-chrome).
@@ -10,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium, type Page } from "playwright-core";
+import { issueDay } from "../apps/web/demo/sample-data.ts";
 
 
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
@@ -71,25 +73,26 @@ async function main() {
 
   const failures: string[] = [];
   const fail = (m: string) => failures.push(m);
-  const meta = await (await fetch(`${url}data/meta.json`, { cache: "no-store" })).json() as { latestIssueDate: string; updatedAt: string; issueCount: number };
-  // Project names are the reader's own words (content, like the cards), not page chrome.
-  const today = await (await fetch(`${url}data/today.json`, { cache: "no-store" })).json() as { projects?: Array<{ target: string }> };
-  const contentNames = (today.projects ?? []).map((p) => p.target).filter(Boolean);
-  console.log(`data: ${meta.issueCount} issues, latest ${meta.latestIssueDate}, updated ${meta.updatedAt}`);
+  const ZONE = "Asia/Taipei";
 
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome", args: ["--no-sandbox"] });
   try {
     for (const lang of ["en", "zh-CN"] as const) {
-      const context = await browser.newContext({ locale: lang, timezoneId: "Asia/Taipei", viewport: { width: 1280, height: 900 } });
+      const meta = await (await fetch(`${url}data/${lang}/meta.json`, { cache: "no-store" })).json() as { issueCount: number; contentLang: "zh-CN" | "en" };
+      if (meta.contentLang !== lang) fail(`${lang}: the sample for ${lang} is written in ${meta.contentLang}`);
+      // The newest sample issue is the visitor's issue of today.
+      const latestDate = issueDay(Date.now(), ZONE);
+      console.log(`${lang} data: ${meta.issueCount} sample issues, newest shown as ${latestDate}`);
+      const context = await browser.newContext({ locale: lang, timezoneId: ZONE, viewport: { width: 1280, height: 900 } });
       const page = await context.newPage();
       const errors: string[] = [];
       page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
       page.on("pageerror", (e) => errors.push(String(e)));
       const shot = async (name: string) => { if (values.shots) await page.screenshot({ path: join(values.shots, `${lang}-${name}.png`), fullPage: true }); };
+      const pageLang = lang;
       const noCjk = async (where: string) => {
-        if (lang !== "en") return;
+        if (pageLang !== "en") return;
         let text = await chromeText(page);
-        for (const name of contentNames) text = text.split(name).join(" ");
         // A data keyword quoted inside an English sentence (Stop seeing "量产") is data, not chrome.
         text = text.replace(/"[^"\n]{1,40}"/g, " ");
         const m = text.match(new RegExp(`.{0,20}${CJK.source}.{0,20}`));
@@ -99,12 +102,14 @@ async function main() {
       // Today: the latest real issue, under its own date.
       const res = await page.goto(`${url}?lang=${lang}`);
       if (res?.status() !== 200) fail(`${lang} today: HTTP ${res?.status()}`);
+      const htmlLang = await page.evaluate(() => document.documentElement.lang);
+      if (htmlLang !== pageLang) fail(`${lang} today: page language ${htmlLang}`);
       await page.waitForSelector(".mag-card, .m-card, article", { timeout: 20_000 }).catch(() => fail(`${lang} today: no cards`));
       const latest = await page.getAttribute("[data-demo-latest]", "data-demo-latest").catch(() => null);
-      if (latest !== meta.latestIssueDate) fail(`${lang} today: bar shows latest ${latest}, data says ${meta.latestIssueDate}`);
-      const [, mo, d] = meta.latestIssueDate.split("-");
+      if (latest !== latestDate) fail(`${lang} today: bar shows latest ${latest}, today is ${latestDate}`);
+      const [, mo, d] = latestDate.split("-");
       const mast = (await page.textContent(".mag-date"))?.replace(/\s+/g, " ") ?? "";
-      if (!mast.startsWith(`${mo}.${d}`)) fail(`${lang} today: masthead "${mast}" is not ${meta.latestIssueDate}`);
+      if (!mast.startsWith(`${mo}.${d}`)) fail(`${lang} today: masthead "${mast}" is not ${latestDate}`);
       // Sources show when a card is opened.
       await page.click("[aria-expanded]", { timeout: 5_000 }).catch(() => fail(`${lang} today: could not open a card`));
       await page.waitForTimeout(300);
@@ -147,7 +152,7 @@ async function main() {
       const input = page.locator(".chat-inputbar input");
       await input.waitFor({ timeout: 15_000 });
       const before = await page.locator(".chat-msg").count();
-      await input.fill(lang === "en" ? "I want to follow humanoid robot news" : "我想关注人形机器人的进展");
+      await input.fill(pageLang === "en" ? "I want to follow humanoid robot news" : "我想关注人形机器人的进展");
       await input.press("Enter");
       await page.waitForFunction((n) => document.querySelectorAll(".chat-msg").length >= n + 2 && !document.querySelector(".thinking"), before, { timeout: 15_000 })
         .catch(() => fail(`${lang} chat: no answer`));
@@ -156,7 +161,7 @@ async function main() {
         // The first chip of the latest question (on the confirm step that is "Yes").
         const chip = page.locator(".chat-msg").last().locator(".chip:not(.other)").first();
         if ((await chip.count()) === 0) {
-          await input.fill(lang === "en" ? "Nothing to exclude" : "没有要排除的");
+          await input.fill(pageLang === "en" ? "Nothing to exclude" : "没有要排除的");
           await input.press("Enter");
         } else await chip.click();
         await page.waitForFunction(() => !document.querySelector(".thinking"), undefined, { timeout: 10_000 }).catch(() => undefined);
@@ -175,6 +180,9 @@ async function main() {
       await noCjk("settings");
       await page.goto(`${url}login?lang=${lang}`);
       await page.waitForSelector("[data-demo-info]", { timeout: 10_000 }).catch(() => fail(`${lang} login: no demo info page`));
+      await page.goto(`${url}about?lang=${lang}`);
+      await page.waitForSelector("h1", { timeout: 10_000 }).catch(() => fail(`${lang} about: no About page`));
+      if (await page.locator("[data-demo-info]").count()) fail(`${lang} about: covered by the demo info page`);
 
       for (const e of errors) fail(`${lang} console: ${e}`);
       await context.close();

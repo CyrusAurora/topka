@@ -31,7 +31,6 @@ copies it and fills the random secrets. Variables marked **required** must be se
 | `WEB_PORT` | `3000` | No | Web server listen port. |
 | `PORT` | `127.0.0.1:3000` | No | The one place to change the port. With docker compose: the host address the web container is published on; `127.0.0.1:…` is this machine only, `0.0.0.0:3000` opens every interface. Without Docker: the web port when `WEB_PORT` is unset. The site address (`SITE_URL`) follows it. |
 | `API_BASE_URL` | `http://127.0.0.1:3001` | No | Where the web server reaches the API. |
-| `LOCAL_ROUTER_URL` | `http://127.0.0.1:3000` | No | Where local image rendering reaches the web server. |
 | `TRUST_PROXY` | `false` | No | Read the client address from `X-Forwarded-For` behind a reverse proxy. |
 | `LOG_LEVEL` | `info` | No | Log level (`fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`). |
 | `TOPKA_RELEASE` | `dev` | No | Release label shown in health output and heartbeats. |

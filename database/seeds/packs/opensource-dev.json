@@ -273,7 +273,7 @@
         "_topka": {
           "initialBackfillLimit": 5
         },
-        "feedUrl": "https://www.infoq.cn/feed"
+        "feedUrl": "https://www.infoq.cn/feed.xml"
       },
       "tier": "T2",
       "first_party": false,

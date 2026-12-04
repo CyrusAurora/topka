@@ -30,7 +30,7 @@ async function section(handler: StubHandler) {
 test("the lower block: locked title, intro and honest empty state", async () => {
   const { page } = await section(() => ({ body: { pending: { items: [], total: 0, hidden: 0, cap: 20 }, promoted: [] } }));
   assert.ok(includes(page.container, "待证实的风声"));
-  assert.ok(includes(page.container, "这些是从渠道发现的线索，还没有保住可核查的原文，不能算更新。"));
+  assert.ok(includes(page.container, "这些是从渠道发现的线索，还没拿到可以核对的原文，不算更新。"));
   assert.ok(includes(page.container, "现在没有待证的风声。"));
   assert.ok(page.container.querySelector("[data-lead-form]"));
   await page.teardown();

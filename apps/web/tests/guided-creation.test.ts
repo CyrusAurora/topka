@@ -60,15 +60,14 @@ test("the wizard walks pack, sources, naming, confirm and done in one pass", asy
   assert.equal(stub.count("/api/pack-prefs", "PUT"), 1, "the pack choice is saved as the user's preference");
 
   assert.ok(includes(page.container, "第三步：起个名就建好"), page.container.textContent);
-  assert.ok(includes(page.container, "通义千问博客（示例发布方）；另有13个包内来源持续更新。"), page.container.textContent);
+  assert.ok(includes(page.container, "重点看勾选的 2 个来源，包里另外 12 个照常收集。"), page.container.textContent);
   await type(page.container.querySelector("input[type=text]")!, "国产大模型动向");
   await click(buttonByText(page.container, "预览确认"));
 
   assert.ok(includes(page.container, "AI 模型跟踪 · 创建确认"), page.container.textContent);
   assert.ok(includes(page.container, "核对一下，没问题就创建"), page.container.textContent);
-  assert.ok(includes(page.container, "以下是我理解的跟踪方向，确认后开始跟踪："), page.container.textContent);
   assert.ok(includes(page.container, "跟踪AI 模型跟踪方向，重点看通义千问博客、DeepSeek 动态"), page.container.textContent);
-  assert.ok(includes(page.container, "重点看通义千问博客、DeepSeek 动态"), "the source summary names the picks");
+  assert.ok(!includes(page.container, "来源包摘要"), "the purpose names the picks once; no second summary repeats it");
 
   assert.equal(stub.count("/api/projects", "POST"), 0, "nothing is created before the explicit confirmation");
   await click(buttonByText(page.container, "确认创建"));
