@@ -11,7 +11,7 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 author=${OSS_AUTHOR:-"The Topka Authors <authors@noreply.invalid>"}
 msg=${OSS_MESSAGE:-"Initial public release"}
-# The public history never names the private repository this runs from.
+# The exported history never names the source repository this runs from.
 priv=$(basename -s .git "$(git remote get-url origin 2>/dev/null || echo "$root")")
 if [ "$priv" != topka ] && printf '%s %s' "$msg" "$author" | grep -qiF -- "$priv"; then echo "refusing: the commit message or author names \"$priv\"" >&2; exit 1; fi
 
@@ -28,8 +28,8 @@ while IFS= read -r p; do
 done < <(git show "$ref:scripts/oss-export.exclude")
 
 git archive --format=tar "$ref" -- . "${excl[@]}" | tar -x -C "$dest"
-# The public tree carries the Topka name only. The transform is maintainer tooling (read from the
-# working tree, not exported); the public tree has nothing left to rename.
+# The exported tree carries the Topka name only. The transform is local tooling (read from the
+# working tree, not exported); the exported tree has nothing left to rename.
 if [ -f "$root/scripts/oss-transform.sh" ]; then bash "$root/scripts/oss-transform.sh" "$dest"; fi
 
 cd "$dest"

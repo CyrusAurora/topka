@@ -186,6 +186,7 @@ language (`users.locale`, `zh-CN` or `en`). Both are set in Settings or with `PA
 | `FEISHU_APP_SECRET` | empty | No | Feishu app secret. |
 | `FEISHU_INTERNAL_CHAT_ID` | empty | No | Internal chat for feedback. |
 | `FEISHU_ALERT_CHAT_ID` | empty | No | Chat for operations alerts. |
+| `FEEDBACK_SCREENSHOTS_PER_DAY` | `100` | No | Feedback screenshots stored per 24 hours for the whole instance; over the cap a screenshot submission is refused with `429`, text-only feedback still works. Screenshots are deleted after 30 days. |
 | `FEISHU_LOGIN_APP_ID` | empty | No | Feishu app id for admin sign-in. |
 | `FEISHU_LOGIN_APP_SECRET` | empty | No | Feishu app secret for admin sign-in. |
 | `ADMIN_FEISHU_UNION_IDS` | empty | No | Comma-separated Feishu union ids that are admins. |
@@ -195,7 +196,7 @@ language (`users.locale`, `zh-CN` or `en`). Both are set in Settings or with `PA
 
 | Variable | Default | Required | Description |
 | --- | --- | --- | --- |
-| `REGISTRATION_MODE` | `open` | No | `open`: anyone may register (no invite); `invite`: an invite code is required. Any other value counts as `invite`. |
+| `REGISTRATION_MODE` | `invite` on a public https address, else `open` | No | `open`: anyone may register (no invite); `invite`: an invite code is required. Unset follows the site address; any other value counts as `invite`. |
 | `REGISTRATION_HOURLY_LIMIT` | `30` | No | Successful registrations per hour for the whole instance; each client is also capped at 5 attempts per hour. |
 | `LOGIN_LOCK_THRESHOLD` | `5` | No | Sign-in attempts one email address gets within the window before it is locked (counted whether or not the address has an account, from any number of clients). |
 | `LOGIN_LOCK_WINDOW_SECONDS` | `900` | No | The window those attempts are counted in. |

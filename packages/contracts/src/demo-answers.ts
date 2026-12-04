@@ -2,7 +2,7 @@
 // answers serve a self-hosted instance (packages/backend/src/providers/demo-model.ts) and the online
 // demo, which runs them in the browser (apps/web/demo). They never pretend to understand anything:
 // questions are canned, the summary repeats the reader's words, sources are picked by word overlap,
-// and every answer is labelled as demo output.
+// and the page labels the conversation as demo output.
 
 // ---- helpers -------------------------------------------------------------------------------------
 
@@ -95,31 +95,27 @@ function pickSources(catalog: CatalogEntry[], ask: string, max = 8): string[] {
 
 const ZH = {
   label: "演示模型",
-  q1: { update: "演示模型：问题是固定的，不代表真实模型的理解。", question: "你最想看它哪方面的变化？", options: ["技术进展", "产品发布", "融资与商业", "政策与监管"] },
+  q1: { question: "你最想看它哪方面的变化？", options: ["技术进展", "产品发布", "融资与商业", "政策与监管"] },
   q2: { question: "有没有不想看的内容？", options: ["营销稿", "融资消息", "传闻", "都想看"] },
   everything: "都想看",
-  question: (target: string) => `${target}接下来会有哪些重要变化？`,
-  problem: (target: string, picks: string) => `想持续知道${target}的重要变化${picks ? `，重点是${picks}` : ""}。`,
-  judgement: (target: string) => `演示模型的固定回答：先把${target}的官方发布和主要媒体报道放进一个项目，变化出现时再看。`,
-  reasons: ["信源按名称和你的话里共同的词挑选，不是真实判断"],
-  next: "接上真实模型后，这一步会给出真正的分析。",
-  reply: "演示模型：我按固定规则整理了下面的提议，确认后才会生效。",
-  replyHelp: "演示模型：我可以帮你新建、修改或删除跟踪项目，直接说就行。",
-  why: "演示模型写的，不是真实分析",
+  question: (target: string) => `接下来，${target}会有哪些重要变化？`,
+  problem: (target: string, picks: string) => `持续关注${target}的重要变化${picks ? `，主要看${picks}` : ""}。`,
+  judgement: (target: string) => `先把${target}的官方发布和主要媒体报道放进一个项目，变化出现时再看。`,
+  reply: "这是整理好的提议，确认后才会生效。",
+  replyHelp: "我可以帮你新建、修改或删除跟踪项目，直接说就行。",
+  why: "演示模型的整理",
 };
 const EN = {
   label: "Demo model",
-  q1: { update: "Demo model: these questions are canned, not a real model's reading.", question: "Which kind of change matters most to you?", options: ["Technical progress", "Product launches", "Funding and business", "Policy and regulation"] },
+  q1: { question: "Which kind of change matters most to you?", options: ["Technical progress", "Product launches", "Funding and business", "Policy and regulation"] },
   q2: { question: "Anything you would rather not see?", options: ["Marketing posts", "Funding news", "Rumours", "Show me everything"] },
   everything: "Show me everything",
-  question: (target: string) => `What important changes will happen in ${target}?`,
-  problem: (target: string, picks: string) => `Keep up with important changes in ${target}${picks ? `, mainly ${picks}` : ""}.`,
-  judgement: (target: string) => `A canned demo answer: put the official releases and main coverage of ${target} into one project, and look again when something changes.`,
-  reasons: ["Sources were picked by words shared with what you typed, not by judgement"],
-  next: "With a real model connected, this step gives a real analysis.",
-  reply: "Demo model: I put the proposal below together by fixed rules. Nothing changes until you confirm.",
-  replyHelp: "Demo model: I can create, change or delete tracking projects. Just say which.",
-  why: "Written by the demo model, not real analysis",
+  question: (target: string) => `What's next for ${target}?`,
+  problem: (target: string, picks: string) => `Keep up with what matters in ${target}${picks ? `, mainly ${picks}` : ""}.`,
+  judgement: (target: string) => `Start with official releases and the main coverage of ${target}, and look again when something changes.`,
+  reply: "Here is the proposal. Nothing changes until you confirm.",
+  replyHelp: "I can create, change or delete tracking projects. Just say which.",
+  why: "Organized by the demo model",
 };
 
 /** One intake turn (industry/prompts/socratic-intake.md's JSON) for the mode in the user message. */
@@ -145,7 +141,7 @@ function intakeAnswer(user: string): Record<string, unknown> {
   return {
     kind: "card",
     card: { target, purpose: L.question(target), focus, exclusions, sourceIds: pickSources(catalog, `${ask} ${target}`), variables: focus },
-    judgement: L.judgement(target), reasons: L.reasons, next: L.next,
+    judgement: L.judgement(target),
   };
 }
 

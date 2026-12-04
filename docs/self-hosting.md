@@ -295,7 +295,10 @@ trim noisy sources — unmatched items fetch no full text and cost no model mone
 ## Users, projects and the daily issue
 
 - **Registration** is set by `REGISTRATION_MODE`:
-  - `open` (the default): anyone may sign up at `/register` with an email and a password (10+
+  - Unset: behind a public https address (`SITE_URL` or `SITE_DOMAIN`) new accounts need an invite
+    code; on localhost registration is open. The first account of a fresh public instance is
+    created with an invite code from `docker compose exec api npm run invite:create` (below).
+  - `open`: anyone may sign up at `/register` with an email and a password (10+
     characters, not the email itself); no invite code. Readers then bring their own model key in
     设置 (BYOK, below) unless the instance offers a model. Abuse brakes ship with it: a hidden
     honeypot field, at most 5 attempts per client per hour (weak-password typos do not count),
@@ -360,6 +363,9 @@ slots run once on catch-up (`apps/worker/src/schedules.ts`). Highlights:
 - Hourly: discovery channels and their promotion gate (twice an hour).
 - Daily: retention 03:30; database backup 04:10 (only when `DB_BACKUP_STORE_*` is configured);
   source interval auto-tuning 04:20; source icons 04:40; ops digest 09:00.
+- Retention deletes feedback screenshots older than 30 days and marks their rows `gone:expired`.
+  The API stores at most `FEEDBACK_SCREENSHOTS_PER_DAY` (default 100) screenshots per instance per
+  24 hours; over the cap a screenshot submission is refused with `429`, text-only feedback still works.
 - Weekly: source-health report Mondays 09:00.
 - A reader's daily issue is cut at 08:00 in their time zone, the first time it is read after that.
 - OpenRouter's free daily allowance resets at 00:00 UTC (= 08:00 UTC+8). History backfill is only
@@ -384,6 +390,9 @@ docker compose --profile https up -d --build
 Caddy (`deploy/Caddyfile`) obtains and renews the certificate for `SITE_DOMAIN` automatically.
 The web container stays published on the loopback address in `PORT` (`127.0.0.1:3000` by default),
 so the plain-HTTP port is never reachable from outside; only Caddy's 80/443 are.
+
+With `SITE_DOMAIN` set, new accounts need an invite code by default. Create the first one with
+`docker compose exec api npm run invite:create`, or set `REGISTRATION_MODE=open` to let anyone register.
 
 Reaching the site from another machine **without** HTTPS (a LAN test box, say) needs
 `PORT=0.0.0.0:3000` in `.env` (and `SITE_URL=http://<that machine's address>:3000`): that publishes it on every interface, admin login included, over plain HTTP. Docker writes
@@ -426,8 +435,8 @@ npm run db:migrate                   # applies database/migrations/*.sql in orde
 node --env-file=.env scripts/seed.ts # sources and packs (existing rows are not overwritten)
 node --env-file=.env scripts/demo.ts --if-enabled   # demo content when DEMO_SEED=true
 npm run build -w @topka/web
-node --env-file=.env apps/api/src/main.ts          # API, API_PORT (3001)
-node --env-file=.env apps/worker/src/main.ts       # collection, model jobs, schedules
+NODE_ENV=production node --env-file=.env apps/api/src/main.ts          # API, API_PORT (3001)
+NODE_ENV=production node --env-file=.env apps/worker/src/main.ts       # collection, model jobs, schedules
 cd apps/web && NODE_ENV=production node --env-file=../../.env server.ts   # web, PORT (3000)
 ```
 

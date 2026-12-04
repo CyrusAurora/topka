@@ -5,6 +5,28 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-05
+
+Safer defaults for a public site, and an English install that reads as English from the first page.
+
+- **Sign-up**: with no `REGISTRATION_MODE` set, a site behind a public https address (`SITE_URL` or
+  `SITE_DOMAIN`) asks for an invite code; on localhost sign-up stays open. Setting `open` or `invite`
+  still decides it.
+- **Feedback screenshots**: at most `FEEDBACK_SCREENSHOTS_PER_DAY` (default 100) are stored per day,
+  and daily retention deletes them after 30 days. Text-only feedback is never capped, and the feedback
+  endpoint has its own rate limit.
+- **Browser security headers**: every page and asset answers with `X-Frame-Options`, a
+  `frame-ancestors` policy, `nosniff`, a referrer policy and a permissions policy; HSTS is added when
+  the site address is https.
+- **English install**: the English quick start passes `--locale en`, so the setup output, the demo
+  account, the sample issues and the demo chat are English. The Atom feed follows the reader's
+  language.
+- **Demo chat and sample issues**: the demo model answers like a person would, in both languages, and
+  every sample title says what its card says.
+- **No-Docker docs** start the API and the worker with `NODE_ENV=production`.
+- **Removed**: four database tables nothing in the product used (migration `0067`; earlier
+  migrations are unchanged).
+
 ## [1.0.1] - 2026-12-04
 
 Fixes from a fresh install by someone new to Topka.

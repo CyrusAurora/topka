@@ -10,7 +10,6 @@
 
 The published, supported deliverable is the **web version for self-hosting** (docker compose
 stack: `apps/api`, `apps/worker`, `apps/web`, `packages/backend`, plus the deployment files).
-Private, single-user client components are **not** part of the published code.
 
 ## Reporting a vulnerability
 

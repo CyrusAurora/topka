@@ -1,5 +1,5 @@
 // Scrubs a copy of the database (a staging site, a restore drill) of everything that identifies a
-// person or opens an account: emails, names, password hashes, sessions, stored model keys, WeChat ids,
+// person or opens an account: emails, names, password hashes, sessions, stored model keys,
 // invitation codes, feedback and chat text, delivery payloads. Content (articles, sources, issues,
 // projects) is kept, so the copy behaves like the real site. Every account gets one known password,
 // so the copy can be signed into. docs/operations.md → Staging.
@@ -32,14 +32,11 @@ export async function anonymize(db: Db, opts: { password: string }): Promise<Scr
     FROM (SELECT id, row_number() OVER (ORDER BY created_at, id) AS n FROM admin_users) x WHERE a.id = x.id`);
 
   // Sign-ins, one-time codes and secrets: nothing on the copy may still open the real accounts.
-  for (const t of ["sessions", "admin_sessions", "email_verifications", "login_throttle", "mp_bind_codes", "user_provider_keys"] as const) {
+  for (const t of ["sessions", "admin_sessions", "email_verifications", "login_throttle", "user_provider_keys"] as const) {
     count(t, await db`DELETE FROM ${db(t)}`);
   }
   count("user_issue_feeds", await db`UPDATE user_issue_feeds SET token_hash = replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')`);
   count("invitations", await db`UPDATE invitations SET code = 'staging-' || left(replace(gen_random_uuid()::text, '-', ''), 16), note = NULL`);
-  count("mp_identities", await db`
-    UPDATE mp_identities m SET openid = 'staging-openid-' || x.n FROM (SELECT openid, row_number() OVER (ORDER BY bound_at, openid) AS n FROM mp_identities) x
-    WHERE m.openid = x.openid`);
 
   // What people wrote.
   count("feedback", await db`UPDATE feedback SET content = '[redacted]', email = NULL, page_url = NULL, screenshot_key = NULL, note = NULL, forward_error = NULL`);
@@ -85,7 +82,7 @@ export async function personalDataLeft(db: Db): Promise<string[]> {
     SELECT (SELECT count(*)::int FROM users WHERE email::text !~ '^user-[0-9]+@example\\.com$') AS users,
            (SELECT count(*)::int FROM admin_users WHERE email::text !~ '^admin-[0-9]+@example\\.com$' OR feishu_union_id IS NOT NULL) AS admins,
            (SELECT count(*)::int FROM sessions) + (SELECT count(*)::int FROM admin_sessions) + (SELECT count(*)::int FROM user_provider_keys)
-             + (SELECT count(*)::int FROM email_verifications) + (SELECT count(*)::int FROM mp_bind_codes) AS secrets,
+             + (SELECT count(*)::int FROM email_verifications) AS secrets,
            (SELECT count(*)::int FROM feedback WHERE content <> '[redacted]' OR email IS NOT NULL) AS feedback,
            (SELECT count(*)::int FROM assistant_turns WHERE user_text <> '[redacted]' OR reply_text <> '[redacted]') AS turns`;
   if (c.users) left.push(`${c.users} user email(s) not scrubbed`);
@@ -94,7 +91,7 @@ export async function personalDataLeft(db: Db): Promise<string[]> {
   if (c.feedback) left.push(`${c.feedback} feedback row(s) not redacted`);
   if (c.turns) left.push(`${c.turns} chat turn(s) not redacted`);
   // Any address left in the tables people write to (content tables may quote addresses; they are public).
-  const columns: Array<readonly [string, string]> = [["mp_identities", "openid"], ["settings", "value"],
+  const columns: Array<readonly [string, string]> = [["settings", "value"],
     ["audit_log", "subject"], ["audit_log", "reason"], ["audit_log", "before"], ["audit_log", "after"],
     ...(await actorColumns(db)).map((c) => [c.table, c.column] as const)];
   for (const [table, column] of columns) {

@@ -176,6 +176,7 @@ try {
     pw = password();
     await sql`UPDATE users SET password_hash = ${await hashPassword(pw.value)} WHERE id = ${user.id}`;
   }
+  await sql`UPDATE users SET locale = ${EN ? "en" : "zh-CN"} WHERE id = ${user.id}`;
 
   const sources = SOURCES.map((s) => ({ sourceId: s.id, required: false }));
   const { project, created } = await createProject({ ownerId: user.id, target: PROJECT.target, purpose: PROJECT.purpose, sources });

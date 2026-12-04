@@ -20,8 +20,8 @@ HTTPS, backups and upgrades: [self-hosting.md](self-hosting.md).
   port; use it wherever this page says 3000.
   The site opens on this machine only; for other machines see [HTTPS](self-hosting.md#https-caddy-profile).
 
-The site and the demo content default to Chinese. Add `--locale en` to step 1's `init-env.ts` for an
-English site and English demo stories (the screenshots show the Chinese default).
+The commands below pass `--locale en`, so the site and the demo stories are English. Drop it for
+Chinese (the screenshots show the Chinese default).
 
 ## Part 1: the demo site
 
@@ -30,17 +30,17 @@ English site and English demo stories (the screenshots show the Chinese default)
 <!-- doc-test: run quickstart -->
 ```bash
 git clone https://github.com/CyrusAurora/topka.git && cd topka
-docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo
+docker run --rm --network host -u "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:26-trixie-slim node scripts/init-env.ts --demo --locale en
 ```
 
 The second command writes `.env` from a throwaway Node container, with random passwords and keys.
 `--demo` switches the demo data on. It prints (in English with `--locale en`):
 
 ```text
-已生成 .env。网站地址：http://localhost:3000（改端口就改 .env 里的 PORT）
-管理员密码：<random>（也写在 .env 的 ADMIN_PASSWORD 里）
-演示账号：demo@example.com，密码 demo-<random>（也写在 .env 的 DEMO_PASSWORD 里）。没接模型时「对话」由内置演示模型回答。
-模型：LLM_API_KEY 还空着。接免费模型或本地 Ollama 见 docs/self-hosting.md#model-connection。
+Created .env. Site address: http://localhost:3000 (change the port with PORT in .env)
+Admin password: <random> (also in .env as ADMIN_PASSWORD)
+Demo account: demo@example.com, password demo-<random> (also in .env as DEMO_PASSWORD). Until a model is connected, the built-in demo model answers in Chat.
+Model: LLM_API_KEY is empty. Free models and local Ollama: docs/self-hosting.md#model-connection.
 ```
 
 That is the site address, the admin password, the demo account's password and a note that no model
@@ -48,7 +48,7 @@ key is set yet (ignore it for now). If 3000 is taken, a first line says which po
 Running it again never overwrites an existing `.env`.
 
 If it fails with `Cannot find module '/app/scripts/init-env.ts'`, Docker cannot see this folder (for
-example, Docker runs on another machine). With Node ≥ 24, run `node scripts/init-env.ts --demo` instead.
+example, Docker runs on another machine). With Node ≥ 24, run `node scripts/init-env.ts --demo --locale en` instead.
 
 ### 2. Start with the demo content
 
@@ -114,10 +114,10 @@ docker compose logs setup | grep 'demo: password'
 
 Open <http://localhost:3000/login> and sign in as `demo@example.com` with `DEMO_PASSWORD`.
 
-- **今日** (Today): issue No. 003, three cards, every title starting with `【示例】` ("example").
+- **Today**: issue No. 003, three cards, every title starting with `[Example]` ("example").
 - **Click a title**: the summary, the source and a button to copy the original link.
-- **往期** (Archive): the two earlier issues.
-- **The project page**: in 设置 (Settings), open "人形机器人量产（示例）".
+- **Archive**: the two earlier issues.
+- **The project page**: in Settings, open "Humanoid robot mass production (example)".
 
 ![Today with the demo data, first card expanded](assets/screenshot-demo-today.png)
 
@@ -219,7 +219,7 @@ For a site without demo data, set `DEMO_SEED=false` in `.env` and run `docker co
 |---|---|---|
 | `required variable POSTGRES_PASSWORD is missing a value` | No `.env` yet, or you are not in the `topka` directory | Run step 1's `init-env` |
 | `failed to bind host port 127.0.0.1:3000/tcp: address already in use` or `Bind for …:3000 failed: port is already allocated` | Something else on the machine uses 3000 | Set `PORT=127.0.0.1:3300` in `.env`, `docker compose up -d`, open 3300 |
-| `Cannot find module '/app/scripts/init-env.ts'` | Docker cannot see this folder | Use Node ≥ 24 on the machine: `node scripts/init-env.ts --demo` |
+| `Cannot find module '/app/scripts/init-env.ts'` | Docker cannot see this folder | Use Node ≥ 24 on the machine: `node scripts/init-env.ts --demo --locale en` |
 | The health `curl` says 200 but the browser shows something else | Another service holds that port | Use step 2's `curl -s "http://$(docker compose port web 3000)/api/health"` |
 | `permission denied while trying to connect to the Docker daemon socket` | Your user may not talk to Docker | Add yourself to the `docker` group and log in again, or prefix the `docker` commands with `sudo` |
 | No `demo:` lines in `logs setup` | `.env` does not have `DEMO_SEED=true` | `docker compose exec api npm run demo:seed` |

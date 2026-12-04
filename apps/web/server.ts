@@ -8,6 +8,7 @@ import path from "node:path";
 import { createRequestListener } from "@react-router/node";
 import { isApiOwned, resolveRedirect } from "@topka/contracts/http-policy";
 import { publishedPort } from "@topka/contracts/address";
+import { securityHeaders } from "./security-headers.ts";
 
 const PORT = Number(process.env.WEB_PORT || publishedPort(process.env.PORT) || 3000);
 const HOST = process.env.WEB_HOST || "127.0.0.1";
@@ -19,6 +20,7 @@ const API = new URL(process.env.API_BASE_URL || "http://127.0.0.1:3001");
  */
 const TRUST_PROXY = process.env.TRUST_PROXY === "true";
 const CLIENT_DIR = path.resolve(import.meta.dirname, "build/client");
+const SECURITY_HEADERS = securityHeaders();
 /** Browsers keep a page at most this long, so a withdrawal reaches them within minutes. */
 const BROWSER_MAX_SECONDS = 300;
 
@@ -67,6 +69,7 @@ async function serveStatic(pathname: string, res: import("node:http").ServerResp
 
 // One bad request must never take the process down: answer it and keep serving.
 const server = createServer((req, res) => {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
   handle(req, res).catch((error: unknown) => {
     const bad = error instanceof BadRequest || error instanceof URIError;
     if (!bad) console.error(JSON.stringify({ level: "error", msg: "web request failed", path: (req.url ?? "").split("?")[0]!.slice(0, 200), error: String(error).slice(0, 500) }));

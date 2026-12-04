@@ -27,6 +27,22 @@ async function pruneCache(dir: string, maxAgeMs: number, now: number): Promise<n
   return removed;
 }
 
+/** Feedback screenshots kept 30 days; the row keeps a marker so the admin page and forwarding know it expired. */
+async function pruneFeedbackScreenshots(maxAgeMs: number, now: number): Promise<number> {
+  const dir = path.join(config.dataDir, "feedback-screenshots");
+  let removed = 0;
+  for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    if (!entry.isFile()) continue;
+    const file = path.join(dir, entry.name);
+    const info = await stat(file).catch(() => null);
+    if (!info || now - info.mtimeMs <= maxAgeMs) continue;
+    await unlink(file).catch(() => {});
+    await sql`UPDATE feedback SET screenshot_key = 'gone:expired', updated_at = now() WHERE screenshot_key = ${`local:${entry.name}`}`;
+    removed += 1;
+  }
+  return removed;
+}
+
 export async function dailyRetention(now = new Date()) {
   // Scheduled-task history: 30 days (failures 90) is enough for the runs view.
   const runs = await sql`DELETE FROM job_runs WHERE started_at < ${new Date(now.getTime() - 30 * 86400_000)} AND (status IS DISTINCT FROM 'failed' OR started_at < ${new Date(now.getTime() - 90 * 86400_000)})`;
@@ -44,5 +60,6 @@ export async function dailyRetention(now = new Date()) {
   // Sign-in attempt records nobody touched for a day and that hold no lock.
   const loginThrottle = await pruneAttempts();
   const prunedCache = (await pruneCache(path.join(config.dataDir, "imgcache"), monthMs, now.getTime())) + (await pruneCache(path.join(config.dataDir, "ogcache"), monthMs, now.getTime()));
-  return { deletedJobRuns: runs.count, deletedFiles: files.length, prunedCache, deletedLoginThrottle: loginThrottle, deletedBriefSnapshots: snapshots.count, deletedRejections: rejections.count };
+  const feedbackScreenshots = await pruneFeedbackScreenshots(monthMs, now.getTime());
+  return { deletedJobRuns: runs.count, deletedFiles: files.length, prunedCache, deletedLoginThrottle: loginThrottle, deletedBriefSnapshots: snapshots.count, deletedRejections: rejections.count, deletedFeedbackScreenshots: feedbackScreenshots };
 }

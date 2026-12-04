@@ -12,7 +12,7 @@
     "title_a": "REPAIR distils RL experts:",
     "title_b": "100% success on real tasks",
     "core_a": "RL expert skill moves into the VLA;",
-    "core_b": "the expert is gone at deployment.",
+    "core_b": "the expert is gone at deployment, cutting switching overhead.",
     "summary": "REPAIR distils RL experts into a flow-matching VLA. At critical phases the expert proposes action candidates and its critic weights them into the supervision target. On six real-robot tasks, 30 trials each, REPAIR succeeds every time, with lower end-effector jerk than expert-assisted execution.",
     "tag": "VLA distillation",
     "source": "arXiv",
@@ -33,7 +33,7 @@
    {
     "id": "2026-11-05-2",
     "position": 2,
-    "title_a": "VLALagBench:",
+    "title_a": "VLALagBench: VLA latency,",
     "title_b": "100 ms of lag nearly halves moving-target success",
     "core_a": "A 100 ms delay halves success on moving targets;",
     "core_b": "asynchronous execution wins part of it back.",

@@ -6,7 +6,7 @@
    "titles": [
     "GlobalFoundries 成为 Atlas 首个非汽车测试客户",
     "Ego2Sim2Humanoid 用眼镜视频训练 VLA",
-    "QTOP 提升运动跟踪 样本效率高出基线 10%"
+    "QTOP 提升运动跟踪：样本效率高出基线 10%"
    ]
   },
   {
@@ -23,7 +23,7 @@
    "no": 4,
    "titles": [
     "NVIDIA 发布 GR00T 2 与 Isaac Lab 3.0",
-    "美团 MR0 模型：RoboTwin 成功率 93.6%",
+    "美团 MR0：RoboTwin 成功率 93.6%",
     "ForPC 力控框架：推 30 kg 购物车"
    ]
   },
@@ -31,7 +31,7 @@
    "date": "2026-11-09",
    "no": 3,
    "titles": [
-    "VLA 梯度路由：隔离非默认最优",
+    "VLA 梯度路由：隔离并非总是最优",
     "LoopQ 量化基准：简单方法反超"
    ]
   },

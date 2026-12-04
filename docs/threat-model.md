@@ -49,6 +49,14 @@ application, between its users.
 | Stored source content | A bug or a careless script rewrites what a source said (title, body, URL) in place, so an issue or a summary can no longer be checked against the original | The database refuses it (migration `0059_article_provenance.sql`): an article's url, identity and source never change, its content changes only with revision + 1 and a matching `article_revisions` row in the same transaction, and history rows are never updated or deleted on their own (`tests/article-provenance.test.ts`). The table owner can still disable the triggers; that is the operator, out of scope below |
 | Dependencies and build | A compromised package or action | Lockfile committed, actions pinned by commit SHA, `gitleaks` over files and history in CI |
 
+## Browser security headers
+
+Every response from the web server — the SSR page, static assets and the api proxy — carries
+`X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`,
+`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and
+`Permissions-Policy: camera=(), microphone=(), geolocation=()`. `Strict-Transport-Security` is sent
+only when the site address is https. The image proxy's own stricter CSP still wins.
+
 ## Deliberately out of scope
 
 - Self-XSS in a reader's own browser session.
