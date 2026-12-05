@@ -60,7 +60,8 @@ test("the card: made-up sources dropped, key variables folded into what the proj
   assert.deepEqual([p.target, p.focus, p.exclusions, p.sourceIds], ["人形机器人", "订单、交付量", "自动驾驶", ["s1"]]);
   assert.equal(p.purpose, "一年内能否千台交付？", "the project's purpose is the confirmed question");
   assert.deepEqual([p.intake.question, p.intake.judgement, p.intake.variables], ["一年内能否千台交付？", "值得跟。", ["交付量"]]);
-  assert.match(r.message.text, /确认后才会创建/);
+  assert.doesNotMatch(r.message.text, /确认后才会创建/, "the card itself says nothing is created until confirmed");
+  assert.match(r.message.text, /^值得跟。/);
   assert.equal(core.finish(r.session, now).stage, "done");
   assert.equal(core.live(core.finish(r.session, now), now), false);
 });

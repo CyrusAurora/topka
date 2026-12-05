@@ -131,7 +131,7 @@ test("POST /api/me/chat without text is 400; a new ask runs the Socratic intake:
   assert.equal(card.card.payload.intake.question, "未来一年能否千台交付？");
   assert.deepEqual(card.card.payload.intake.variables, ["交付量"]);
   assert.match(card.card.payload.focus, /交付量/, "the key variables are what the project watches");
-  assert.match(card.reply, /确认后才会创建/);
+  assert.doesNotMatch(card.reply, /确认后才会创建/, "the card itself says nothing is created until confirmed");
 
   // A repeat of the same clientId is answered from the first turn, without a model call.
   const calls = asked.length;

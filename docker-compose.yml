@@ -23,7 +23,7 @@ x-app: &app
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     restart: unless-stopped
     environment:
       POSTGRES_USER: topka
@@ -82,7 +82,7 @@ services:
         condition: service_started
 
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     profiles: ["https"]
     restart: unless-stopped
     ports:
@@ -100,7 +100,7 @@ services:
   # `docker compose exec ollama ollama pull qwen2.5:7b`; see docs/self-hosting.md#without-a-paid-key.
   # Reached only inside the stack (http://ollama:11434/v1); no host port is published.
   ollama:
-    image: ollama/ollama:0.40.16
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
     profiles: ["ollama"]
     restart: unless-stopped
     volumes:
@@ -108,7 +108,7 @@ services:
 
   # Pinned to a dated build by digest ("latest" changes daily); docs/release.md step 1 bumps it.
   rsshub:
-    image: diygod/rsshub:2026-11-24@sha256:f948f601b55357bd78dd4e97f506dffec4ce2775ad14577634ce120da9a9e1df
+    image: diygod/rsshub:2026-12-04@sha256:19345374b6344ee725cb46af6e13d0d96bb590dafb0f88db25ede8134ee961d8
     restart: unless-stopped
 
 volumes:

@@ -1,7 +1,7 @@
 // The built-in demo model: a deterministic stand-in for a chat model, so a fresh install can walk the
 // model-backed flows (对话 creating a project, phone-card copy) offline and at no cost. It never reads
 // the network and never pretends to understand anything: questions are canned, the summary repeats the
-// reader's words, sources are picked by word overlap, and every answer is labelled as demo output.
+// reader's words, sources are picked by word overlap, and the chat page says it is answering.
 //
 // On when LLM_DEMO=true, or when LLM_DEMO is unset, DEMO_SEED=true and no real model is configured
 // (MODEL_CALLS_ENABLED with a key, a free chain or a plugin route). LLM_DEMO=false keeps it off.

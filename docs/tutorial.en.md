@@ -21,7 +21,7 @@ HTTPS, backups and upgrades: [self-hosting.md](self-hosting.md).
   The site opens on this machine only; for other machines see [HTTPS](self-hosting.md#https-caddy-profile).
 
 The commands below pass `--locale en`, so the site and the demo stories are English. Drop it for
-Chinese (the screenshots show the Chinese default).
+Chinese.
 
 ## Part 1: the demo site
 
@@ -97,7 +97,7 @@ docker compose logs setup | grep demo:
 ```text
 setup-1  | demo: ready. Log in at /login as demo@example.com
 setup-1  | demo: password demo-1be4ef872d6d (from DEMO_PASSWORD)
-setup-1  | demo: project project:h7e5…, issues written for 2026-11-07, 2026-11-08 and 2026-11-09
+setup-1  | demo: project "Humanoid robot mass production (example)", issues written for 2026-11-07, 2026-11-08 and 2026-11-09
 ```
 
 The demo password is `DEMO_PASSWORD` in `.env`; every start sets it, so a restart never loses it. To
@@ -119,7 +119,7 @@ Open <http://localhost:3000/login> and sign in as `demo@example.com` with `DEMO_
 - **Archive**: the two earlier issues.
 - **The project page**: in Settings, open "Humanoid robot mass production (example)".
 
-![Today with the demo data, first card expanded](assets/screenshot-demo-today.png)
+![Today with the demo data, first card expanded](assets/screenshot-demo-today.en.png)
 
 Settings switches the interface to English and sets your time zone; your issue is fixed at 08:00 there
 (default Asia/Shanghai). The admin is at <http://localhost:3000/admin>, password `ADMIN_PASSWORD` in
@@ -139,10 +139,10 @@ docker compose exec api npm run sources:only -- --id rss-hugging-face --id rss-g
 The output:
 
 ```text
-保持打开 2 个（新打开 2），关闭其余 3 个
+Kept 2 on (2 newly on), turned off the other 3
 ```
 
-"Kept 2 on (2 newly on), switched 3 others off": the 3 are the demo sources. Every source is listed at
+The 3 are the demo sources. Every source is listed at
 <http://localhost:3000/admin/sources>, or with `docker compose exec api npm run sources:list`.
 
 **2. Turn collection on and restart:**

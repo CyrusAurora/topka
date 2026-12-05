@@ -63,6 +63,23 @@ test("registration with a valid invite creates an active user and a live session
   assert.equal(resolved?.email, row!.email);
 });
 
+test("a new account follows the site language: SITE_LOCALE=en is English, unset is Chinese", async () => {
+  const before = process.env.SITE_LOCALE;
+  try {
+    process.env.SITE_LOCALE = "en";
+    const english = await registerWithInvite({ code: await invite(), email: email(), password: PASSWORD });
+    assert.equal(english.user.locale, "en");
+    assert.equal((await sql<{ locale: string }[]>`SELECT locale FROM users WHERE id = ${english.user.id}`)[0]!.locale, "en");
+    process.env.SITE_LOCALE = "EN";
+    const upper = await registerWithInvite({ code: await invite(), email: email(), password: PASSWORD });
+    assert.equal(upper.user.locale, "en");
+  } finally {
+    before === undefined ? delete process.env.SITE_LOCALE : (process.env.SITE_LOCALE = before);
+  }
+  const chinese = await registerWithInvite({ code: await invite(), email: email(), password: PASSWORD });
+  assert.equal(chinese.user.locale, "zh-CN");
+});
+
 test("registering the same email again is refused and consumes nothing", async () => {
   const code = await invite();
   const taken = email();

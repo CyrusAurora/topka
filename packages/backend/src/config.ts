@@ -109,6 +109,10 @@ export const config = {
   // (the default) turns per-user keys off: /api/me/keys refuses to store. Read live so tests (and
   // operators) can toggle the secret without restarting the process.
   get keyEncryptionSecret() { return process.env.KEY_ENCRYPTION_SECRET || null; },
+  /** The site's language: SITE_LOCALE=en (any letter case) means English, everything else Chinese. */
+  get siteLocale(): "zh-CN" | "en" {
+    return (process.env.SITE_LOCALE ?? "").trim().toLowerCase().startsWith("en") ? "en" : "zh-CN";
+  },
 };
 
 export type CredentialGroup = "models" | "collectors" | "integrations" | "auth";

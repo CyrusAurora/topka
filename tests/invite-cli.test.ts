@@ -47,3 +47,19 @@ test("a run creates a consumable invite and prints its code and the register pag
     return true;
   });
 });
+
+test("the invite script prints in English on an English site", async () => {
+  const code = `cli-en-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  const env = { ...process.env, SITE_LOCALE: "en" };
+  const args = ["scripts/create-invite.ts", "--uses", "2", "--days", "3", "--code", code, "--note", "english"];
+  const { stdout } = await run(process.execPath, args, { env });
+  assert.match(stdout, new RegExp(`Invite code: ${code}`));
+  assert.match(stdout, /Register at: .+\/register/);
+  assert.match(stdout, /Uses: 2, valid until: .+ \(UTC\)/);
+  assert.match(stdout, /Note: english/);
+  await assert.rejects(run(process.execPath, args, { env }), (error: { code?: number; stderr?: string }) => {
+    assert.equal(error.code, 1);
+    assert.match(error.stderr ?? "", new RegExp(`Invite code ${code} already exists`));
+    return true;
+  });
+});

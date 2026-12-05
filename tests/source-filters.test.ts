@@ -148,6 +148,18 @@ test("the project script binds sources to a registered user's project, idempoten
   const again = await run(process.execPath, [...args, "--source", a, "--source", b]);
   assert.match(again.stdout, /已存在项目/);
   assert.match(again.stdout, /绑定信源：2 个/);
+
+  const en = { ...process.env, SITE_LOCALE: "en" };
+  const enArgs = ["scripts/create-project.ts", "--owner", email, "--target", `English project ${T}`, "--purpose", "watch progress"];
+  const firstEn = await run(process.execPath, [...enArgs, "--source", a], { env: en });
+  assert.match(firstEn.stdout, /Created project: project:/);
+  assert.match(firstEn.stdout, /Bound sources: 1/);
+  const againEn = await run(process.execPath, [...enArgs, "--source", a, "--source", b], { env: en });
+  assert.match(againEn.stdout, /Project already exists: project:/);
+  assert.match(againEn.stdout, /Bound sources: 2/);
+  await assert.rejects(run(process.execPath, [...enArgs.slice(0, 3)], { env: en }), (e: { code?: number }) => e.code === 2);
+  await assert.rejects(run(process.execPath, ["scripts/create-project.ts", "--owner", `nobody-${T}@example.com`, "--target", "x", "--purpose", "y", "--source", a], { env: en }), (e: { code?: number; stderr?: string }) => e.code === 1 && /No user with email/.test(e.stderr ?? ""));
+  await assert.rejects(run(process.execPath, [...enArgs, "--source", `missing-${T}`], { env: en }), (e: { code?: number; stderr?: string }) => e.code === 1 && /These sources do not exist/.test(e.stderr ?? ""));
   await assert.rejects(run(process.execPath, [...args.slice(0, 3)]), (e: { code?: number }) => e.code === 2);
   await assert.rejects(run(process.execPath, ["scripts/create-project.ts", "--owner", `nobody-${T}@example.com`, "--target", "x", "--purpose", "y", "--source", a]), (e: { code?: number }) => e.code === 1);
   await assert.rejects(run(process.execPath, [...args, "--source", `missing-${T}`]), (e: { code?: number }) => e.code === 1);

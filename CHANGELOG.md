@@ -5,6 +5,20 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-05
+
+Up-to-date images and dependencies, and an English site that stays English for every new reader.
+
+- **Updates**: the container images (PostgreSQL, Caddy, Ollama, RSSHub and the Node base image) are
+  newer and pinned by digest, and the npm dependencies are updated.
+- **Docs and reader copy**: the English README and tutorial show English screenshots, and the empty
+  Today page's second button says "New project".
+- **Reader copy**: the tracking card no longer repeats the confirm hint, the feedback button says
+  "Back to Today", and long project names in the Today header wrap to two lines instead of being cut
+  off.
+- **English sites**: new accounts start in the site's language, the operator scripts print in it, and
+  a history item deferred by `HISTORY_ANALYSIS` says so instead of reporting an exhausted model budget.
+
 ## [1.0.2] - 2026-12-05
 
 Safer defaults for a public site, and an English install that reads as English from the first page.

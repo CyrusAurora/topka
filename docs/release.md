@@ -25,9 +25,9 @@ The lockfile repeats each workspace's `version`, so refresh it in the same commi
 `npm install --package-lock-only --no-audit --no-fund` (it must change only those `version` lines),
 then confirm `npm ci` passes.
 
-Dependabot does not update `docker-compose.yml`. Bump the pinned `rsshub` image there to a recent
-dated tag and its digest (both from <https://hub.docker.com/r/diygod/rsshub/tags>), and keep the
-tag and the digest from the same build.
+Dependabot does not update the container images. Bump every registry image in `docker-compose.yml`
+(PostgreSQL, Caddy, Ollama, RSSHub) and the `node` base image in the `Dockerfile`: each is pinned as
+`tag@sha256:digest`, so take the tag and its digest from the same build and change both together.
 
 ## 2. Turn `## [Unreleased]` into the release section
 

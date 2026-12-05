@@ -57,6 +57,16 @@ test("zh-CN and en dictionaries have exactly the same keys, and the same kind of
   assert.deepEqual(en, zh, "a string where Chinese has a string, a function of the same arity where it has a function");
 });
 
+test("the feedback sent screen's button returns to Today", () => {
+  assert.equal(messages("zh-CN").feedback.done.backToToday, "回到今日");
+  assert.equal(messages("en").feedback.done.backToToday, "Back to Today");
+});
+
+test("the empty Today page's second button opens a new project without making it a first step", () => {
+  assert.equal(messages("zh-CN").magazine.goCreate, "新建项目");
+  assert.equal(messages("en").magazine.goCreate, "New project");
+});
+
 test("every English string is English (only the language switch names Chinese in Chinese)", () => {
   const leaks: string[] = [];
   const walk = (v: unknown, path: string) => {

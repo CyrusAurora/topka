@@ -16,7 +16,12 @@ import { BudgetExceededError, interactiveReserve } from "../providers/receipts.t
 /** Published this long ago, a backfill item never reaches a reader view (projects/today.ts). */
 export const READER_HORIZON_MS = 24 * 3_600_000;
 
-export class HistoryDeferredError extends BudgetExceededError {}
+export class HistoryDeferredError extends BudgetExceededError {
+  constructor(service: string, message: string, retryAfterSeconds: number) {
+    super(service, message, retryAfterSeconds);
+    this.message = message;
+  }
+}
 
 export function isUnreadHistory(a: { backfill: boolean; published_at: Date | null; discovered_at: Date }, now = new Date()): boolean {
   if (!a.backfill) return false;
@@ -115,10 +120,10 @@ export async function callsLeftToday(): Promise<number | null> {
 
 /** Throws HistoryDeferredError (a budget wait: the article waits, never fails) while history must not run. */
 export async function assertHistoryMayRun(now = new Date()): Promise<void> {
-  if (!inHistoryWindow(now)) throw new HistoryDeferredError("llm", "history deferred until the evening window", secondsToHistoryWindow(now));
+  if (!inHistoryWindow(now)) throw new HistoryDeferredError("llm", "History deferred until the evening window (HISTORY_ANALYSIS)", secondsToHistoryWindow(now));
   const reserve = Number(process.env.HISTORY_ANALYSIS_RESERVE ?? 150);
   const left = await callsLeftToday();
   if (left !== null && left <= reserve) {
-    throw new HistoryDeferredError("llm", `history deferred: ${left} calls left today, ${reserve} kept for fresh items`, secondsToHistoryWindow(now));
+    throw new HistoryDeferredError("llm", `History deferred: ${left} calls left today, ${reserve} kept for fresh items (HISTORY_ANALYSIS)`, secondsToHistoryWindow(now));
   }
 }
