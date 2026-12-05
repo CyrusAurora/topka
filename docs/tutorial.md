@@ -85,7 +85,7 @@ docker compose logs setup | grep demo:
 ```text
 setup-1  | demo: ready. Log in at /login as demo@example.com
 setup-1  | demo: password demo-1be4ef872d6d (from DEMO_PASSWORD)
-setup-1  | demo: project project:h7e5…, issues written for 2026-11-07, 2026-11-08 and 2026-11-09
+setup-1  | demo: project "人形机器人量产（示例）", issues written for 2026-11-07, 2026-11-08 and 2026-11-09
 ```
 
 演示密码就是 `.env` 里的 `DEMO_PASSWORD`，每次启动都按它设置，重启不会丢。换密码：

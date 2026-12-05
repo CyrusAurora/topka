@@ -1,6 +1,6 @@
 {
   "name": "@topka/web",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -13,22 +13,22 @@
   "dependencies": {
     "@topka/contracts": "*",
     "@topka/industry": "*",
-    "@react-router/node": "8.5.1",
-    "isbot": "5.2.3",
+    "@react-router/node": "8.5.3",
+    "isbot": "5.2.5",
     "jsdom": "^31.0.1",
-    "motion": "14.14.0",
+    "motion": "15.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "8.5.1"
+    "react-router": "8.5.3"
   },
   "devDependencies": {
-    "@babel/parser": "8.1.2",
-    "@react-router/dev": "8.5.1",
+    "@babel/parser": "8.1.5",
+    "@react-router/dev": "8.5.3",
     "@tailwindcss/vite": "4.3.5",
     "@types/jsdom": "^30.0.0",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "tailwindcss": "4.3.5",
-    "vite": "8.3.8"
+    "vite": "8.4.1"
   }
 }

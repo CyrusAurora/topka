@@ -1,6 +1,6 @@
 {
   "name": "@topka/api",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -12,10 +12,10 @@
     "@topka/backend": "*",
     "@topka/contracts": "*",
     "@topka/industry": "*",
-    "@fastify/rate-limit": "11.2.2",
+    "@fastify/rate-limit": "11.3.0",
     "fastify": "5.12.8",
-    "satori": "0.63.2",
-    "sharp": "0.35.5",
+    "satori": "0.64.3",
+    "sharp": "0.35.6",
     "zod": "4.6.7"
   }
 }

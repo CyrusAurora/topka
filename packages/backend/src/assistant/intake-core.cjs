@@ -27,7 +27,6 @@ const TEXT = {
     whatsWrong: "哪里不对？直接说要改的地方，比如对象、时间范围或你真正关心的结果。",
     confirm: (q) => `我把你的需求整理成这个问题：\n「${q}」\n这样问对吗？`,
     next: (n) => `下一步：${n}`,
-    cardTail: "下面是跟踪卡片，确认后才会创建。",
     fallbackQuestion: (t) => `${t}接下来会有什么关键变化？`,
     noAdviceJudgement: "这不是买卖建议：先盯住下面的关键变量和风险，变化出现时再判断。",
     noAdviceNext: "先把关键变量和主要风险列出来，跟踪一段时间再判断。",
@@ -42,7 +41,6 @@ const TEXT = {
     whatsWrong: "What is off? Say what to change, such as the subject, the time span or the result you actually care about.",
     confirm: (q) => `I turned what you need into this question:\n"${q}"\nIs that right?`,
     next: (n) => `Next: ${n}`,
-    cardTail: "Here is the tracking card. Nothing is created until you confirm.",
     fallbackQuestion: (t) => `What key changes will happen in ${t}?`,
     noAdviceJudgement: "This is not trading advice: watch the key variables and risks below, and judge again when they move.",
     noAdviceNext: "List the key variables and main risks first, track them for a while, then judge.",
@@ -265,7 +263,7 @@ function applyAnswer(mode, session, answer, ctx) {
     };
     s.stage = "card";
     s.card = { proposal };
-    const text = [judgement, reasons.length ? reasons.map((r) => `· ${r}`).join("\n") : "", next ? tx.next(next) : "", tx.cardTail].filter(Boolean).join("\n");
+    const text = [judgement, reasons.length ? reasons.map((r) => `· ${r}`).join("\n") : "", next ? tx.next(next) : ""].filter(Boolean).join("\n");
     return { session: s, message: { kind: "card", text }, proposal };
   }
   return null;

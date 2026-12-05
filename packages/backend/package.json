@@ -1,6 +1,6 @@
 {
   "name": "@topka/backend",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -16,12 +16,12 @@
     "cheerio": "1.2.0",
     "fast-xml-parser": "5.12.1",
     "linkedom": "0.18.15",
-    "pg-boss": "12.38.2",
-    "postgres": "4.1.1",
+    "pg-boss": "12.41.0",
+    "postgres": "4.2.0",
     "sanitize-html": "2.18.2",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "turndown": "7.2.5",
-    "undici": "8.12.4",
+    "undici": "8.14.1",
     "zod": "4.6.7"
   }
 }

@@ -1,5 +1,6 @@
 // Magazine Today: three cards, expand/copy chrome, no score in the reading text, honest signed-out.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createElement } from "react";
 import { MagazineToday } from "../app/features/magazine/today.ts";
@@ -114,4 +115,16 @@ test("a card's title and core read without a double gap after full-width punctua
   assert.equal(row!.title, "ζ0 框架：人形机器人双维预判");
   assert.equal(row!.core, "联合预测视觉与关节轨迹，人形控制成功率最高提 18.8。");
   assert.equal(row!.summary, "提出 ζ0 框架，将 VLA 策略转化");
+});
+
+test("a long project name in the Today header wraps to at most two lines", () => {
+  const css = readFileSync(new URL("../app/app.css", import.meta.url), "utf8");
+  const proj = /\.mag-proj \{([^}]+)\}/.exec(css)?.[1] ?? "";
+  assert.match(proj, /-webkit-line-clamp: 2/);
+  assert.match(proj, /text-align: right/);
+  assert.doesNotMatch(proj, /white-space: nowrap/);
+  assert.doesNotMatch(proj, /text-overflow: ellipsis/);
+  const issue = /\.mag-issue \{([^}]+)\}/.exec(css)?.[1] ?? "";
+  assert.match(issue, /min-width: 0/);
+  assert.match(issue, /max-width: 55%/);
 });

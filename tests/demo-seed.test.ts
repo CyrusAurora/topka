@@ -32,7 +32,8 @@ test("--force seeds three complete cards today and two earlier days; a re-run du
     SELECT (SELECT count(*)::int FROM articles WHERE source_id LIKE 'demo-%') AS a,
            (SELECT count(*)::int FROM user_issue_items ui JOIN users u ON u.id = ui.user_id WHERE u.email = 'demo@example.com') AS i,
            (SELECT count(*)::int FROM users WHERE email = 'demo@example.com') AS u`)[0]!;
-  await run(process.execPath, [script, "--force"], { env });
+  const seeded = await run(process.execPath, [script, "--force"], { env });
+  assert.match(seeded.stdout, /demo: project "人形机器人量产（示例）", issues written for/);
   const first = await counts();
   await run(process.execPath, [script, "--force"], { env });
   assert.deepEqual(await counts(), first);

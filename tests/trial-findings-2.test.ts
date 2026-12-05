@@ -187,10 +187,9 @@ test("G7 the tutorial's sources:only output is the real one, and no '.env not fo
   for (const f of ["docs/tutorial.md", "docs/tutorial.en.md", "README.md", "README.en.md", "docs/self-hosting.md"]) {
     assert.doesNotMatch(read(f), /\.env not found/, `${f}: the image ships an empty .env, so the line never appears`);
   }
-  for (const f of ["docs/tutorial.md", "docs/tutorial.en.md"]) {
-    assert.match(read(f), /保持打开 2 个（新打开 2），关闭其余 3 个/, f);
-    assert.doesNotMatch(read(f), /关闭其余 0 个\n/, f);
-  }
+  assert.match(read("docs/tutorial.md"), /保持打开 2 个（新打开 2），关闭其余 3 个/);
+  assert.match(read("docs/tutorial.en.md"), /Kept 2 on \(2 newly on\), turned off the other 3/);
+  for (const f of ["docs/tutorial.md", "docs/tutorial.en.md"]) assert.doesNotMatch(read(f), /关闭其余 0 个\n/, f);
   assert.match(read("Dockerfile"), /: > \/app\/\.env/);
 });
 

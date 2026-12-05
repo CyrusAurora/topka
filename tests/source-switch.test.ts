@@ -120,3 +120,30 @@ test("the sources script lists and switches", async () => {
   await assert.rejects(run(process.execPath, ["scripts/sources.ts", "toggle", "--id", OFF]), (e: { code?: number }) => e.code === 2);
   await assert.rejects(run(process.execPath, ["scripts/sources.ts", "toggle", "--off", "--id", `nope-${T}`]), (e: { code?: number }) => e.code === 1);
 });
+
+test("the sources script follows SITE_LOCALE", async () => {
+  const zh = { ...process.env, SITE_LOCALE: "" };
+  const en = { ...process.env, SITE_LOCALE: "en" };
+  const off = async () => sql`UPDATE sources SET enabled = false, health = 'paused' WHERE id = ${OFF}`;
+  await off();
+  assert.match((await run(process.execPath, ["scripts/sources.ts", "toggle", "--on", "--id", OFF], { env: zh })).stdout, /已打开 1 个/);
+  await run(process.execPath, ["scripts/sources.ts", "toggle", "--off", "--id", OFF], { env: zh });
+
+  assert.match((await run(process.execPath, ["scripts/sources.ts", "toggle", "--on", "--id", OFF], { env: en })).stdout, /Turned on 1, 0 already on/);
+  const listed = await run(process.execPath, ["scripts/sources.ts", "list", "--enabled", "--q", T], { env: en });
+  assert.match(listed.stdout, new RegExp(`on \\t${OFF}`));
+  assert.match(listed.stdout, /articles/);
+  assert.match(listed.stdout, /\d+ sources \(\d+ on\)/);
+
+  // `only` keeps every source that is on, plus OFF; nothing that is on gets switched off.
+  await off();
+  const enabled = (await sql<{ id: string }[]>`SELECT id FROM sources WHERE enabled AND id <> ${OFF}`).map((r) => r.id);
+  const onlyEn = await run(process.execPath, ["scripts/sources.ts", "only", ...enabled.flatMap((id) => ["--id", id]), "--id", OFF], { env: en });
+  assert.match(onlyEn.stdout, new RegExp(`Kept ${enabled.length + 1} on \\(1 newly on\\), turned off the other \\d+`));
+
+  await off();
+  const enabledZh = (await sql<{ id: string }[]>`SELECT id FROM sources WHERE enabled AND id <> ${OFF}`).map((r) => r.id);
+  const onlyZh = await run(process.execPath, ["scripts/sources.ts", "only", ...enabledZh.flatMap((id) => ["--id", id]), "--id", OFF], { env: zh });
+  assert.match(onlyZh.stdout, new RegExp(`保持打开 ${enabledZh.length + 1} 个（新打开 1），关闭其余 \\d+ 个`));
+  await run(process.execPath, ["scripts/sources.ts", "toggle", "--off", "--id", OFF], { env: en });
+});

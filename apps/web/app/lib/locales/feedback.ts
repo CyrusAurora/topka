@@ -16,7 +16,7 @@ export const zh = {
     title: "收到了，谢谢你",
     idBefore: "反馈编号 ",
     idAfter: "，需要回复时我们会引用这个编号。",
-    backToPicks: "回到精选",
+    backToToday: "回到今日",
   },
   form: {
     heading: "说说你的想法",
@@ -60,7 +60,7 @@ export const en: Shape<typeof zh> = {
     title: "Received, thank you",
     idBefore: "Feedback #",
     idAfter: ". We will quote this number if we need to reply.",
-    backToPicks: "Back to the picks",
+    backToToday: "Back to Today",
   },
   form: {
     heading: "What's on your mind",

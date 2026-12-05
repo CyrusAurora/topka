@@ -5,6 +5,7 @@
 // registration consumes neither the invite nor the address.
 import { isPublicHttpsSite } from "@topka/contracts/address";
 import { SITE } from "@topka/industry/site";
+import { config } from "../config.ts";
 import { sql, type Sql } from "../db.ts";
 import { newUuid } from "../lib/ids.ts";
 import { consumeInvite, inviteConsumable } from "./invite.ts";
@@ -74,8 +75,8 @@ export async function registerWithInvite(input: RegisterInput, db: Sql = sql, mo
       // Won again inside the transaction: a concurrent registration may have taken the last use.
       if (invite && !(await consumeInvite(input.code.trim(), tx))) throw new RegisterRejected("invite-invalid");
       const [user] = await tx<SessionUser[]>`
-        INSERT INTO users (id, email, password_hash, display_name)
-        VALUES (${newUuid()}, ${address}, ${passwordHash}, ${address.split("@")[0] ?? null})
+        INSERT INTO users (id, email, password_hash, display_name, locale)
+        VALUES (${newUuid()}, ${address}, ${passwordHash}, ${address.split("@")[0] ?? null}, ${config.siteLocale})
         RETURNING id, email, display_name AS "displayName", locale, timezone, role`;
       const token = await createSession(user!.id, { userAgent: input.userAgent, ip: input.ip }, tx);
       return { token, user: user! };

@@ -91,10 +91,10 @@ Three options, from no setup to real answers.
 
 **Built-in demo model (offline, canned answers).** With `DEMO_SEED=true` and no real model
 connected, 对话 (Chat) and card copy answer from a deterministic, rule-based model built into Topka:
-the full flow (questions → summary → tracking card → 确认 creates the project) works offline. Every
-answer says it comes from the demo model, and the chat page shows a "Demo model" banner. It never
-analyses articles, so no invented analysis reaches real content. `LLM_DEMO=false` turns it off,
-`LLM_DEMO=true` forces it on; it switches itself off once a real model is configured.
+the full flow (questions → summary → tracking card → 确认 creates the project) works offline. The
+chat page says the demo model is answering. It never analyses articles, so no invented analysis
+reaches real content. `LLM_DEMO=false` turns it off, `LLM_DEMO=true` forces it on; it switches itself
+off once a real model is configured.
 
 <!-- doc-test: skip the first line belongs in .env, not in a shell -->
 ```bash

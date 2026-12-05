@@ -65,14 +65,17 @@ async function history(n: string, hoursAgo: number) {
 test("at noon, old history waits (a budget wait, no model call); with too few calls left it waits in the evening too", async (t) => {
   const id = await history("old", 96);
   t.mock.timers.enable({ apis: ["Date"], now: noon });
-  await assert.rejects(processArticle(id), (e: unknown) => e instanceof gate.HistoryDeferredError && e instanceof BudgetExceededError && (e as InstanceType<typeof BudgetExceededError>).retryAfterSeconds === 8 * 3600);
+  await assert.rejects(processArticle(id), (e: unknown) => e instanceof gate.HistoryDeferredError && e instanceof BudgetExceededError
+    && (e as Error).message === "History deferred until the evening window (HISTORY_ANALYSIS)"
+    && (e as InstanceType<typeof BudgetExceededError>).retryAfterSeconds === 8 * 3600);
   t.mock.timers.reset();
   // Evening, but the day's budget is nearly spent: the reserve stays for fresh items.
   const [b] = await sql<{ per_day: number }[]>`SELECT per_day FROM budgets WHERE service = 'llm'`;
   await sql`UPDATE budgets SET per_day = 100 WHERE service = 'llm'`;
   try {
     process.env.HISTORY_ANALYSIS_RESERVE = "150";
-    await assert.rejects(gate.assertHistoryMayRun(evening), (e: unknown) => e instanceof gate.HistoryDeferredError && /kept for fresh items/.test((e as Error).message));
+    await assert.rejects(gate.assertHistoryMayRun(evening), (e: unknown) => e instanceof gate.HistoryDeferredError
+      && /^History deferred: \d+ calls left today, 150 kept for fresh items \(HISTORY_ANALYSIS\)$/.test((e as Error).message));
     await sql`UPDATE budgets SET per_day = 100000 WHERE service = 'llm'`;
     await gate.assertHistoryMayRun(evening);
   } finally {

@@ -219,7 +219,7 @@ try {
   const howToReset = "to set it: put DEMO_PASSWORD=<10+ characters> in .env and start again with `docker compose up -d`, or without Docker `node --env-file=.env scripts/demo.ts`";
   if (pw) console.log(`demo: password ${pw.value}${pw.generated ? `  (shown once; ${howToReset})` : " (from DEMO_PASSWORD)"}`);
   else console.log(`demo: account already existed, password unchanged (${howToReset})`);
-  console.log(`demo: project ${project.id}, issues ${haveIssues ? "already present, left as they were" : `written for ${dayDate(2)}, ${dayDate(1)} and ${today}`}`);
+  console.log(`demo: project "${project.target}", issues ${haveIssues ? "already present, left as they were" : `written for ${dayDate(2)}, ${dayDate(1)} and ${today}`}`);
 } catch (error) {
   if (!(error instanceof Refused)) throw error;
 } finally {

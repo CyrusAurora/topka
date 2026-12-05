@@ -4,12 +4,12 @@
 
 # Topka
 
-<img src="docs/assets/screenshot-today.png" alt="Topka Today page: No. 003, three [Example] cards" width="100%">
+<img src="docs/assets/screenshot-today.en.png" alt="Topka Today page: No. 003, three [Example] cards" width="100%">
 
 > *"Only what changed. If nothing clears the bar, that day's issue is shorter, or empty. Never padded."*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.2-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.3-blue)](CHANGELOG.md)
 [![Self-hosted](https://img.shields.io/badge/self--hosted-Docker%20Compose-2496ED?logo=docker&logoColor=white)](#quick-start)
 [![BYOK](https://img.shields.io/badge/BYOK-bring%20your%20own%20key-6f42c1)](#real-sources-and-a-model)
 
@@ -36,11 +36,11 @@ docker compose up -d --build
 
 Open a card for the summary, the source and a copy-link button:
 
-<img src="docs/assets/screenshot-demo-today.png" alt="Card expanded: summary, source, copy link" width="100%">
+<img src="docs/assets/screenshot-demo-today.en.png" alt="Card expanded: summary, source, copy link" width="100%">
 
 Every issue stays in Archive:
 
-<img src="docs/assets/screenshot-archive.png" alt="Archive: No.002 and No.001" width="100%">
+<img src="docs/assets/screenshot-archive.en.png" alt="Archive: No.002 and No.001" width="100%">
 
 As a WeChat mini-program or a mobile app:
 
