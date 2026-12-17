@@ -1,0 +1,19 @@
+{
+  "name": "@topka/plugin-sdk",
+  "version": "1.0.3",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Everything a Topka plugin depends on: the plugin contract, definePlugin and the kernel that loads plugins.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./kernel": "./src/kernel.ts",
+    "./manifest": "./src/manifest.ts"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis": "4.2.1",
+    "@standard-schema/spec": "1.1.0",
+    "semver": "7.8.6",
+    "zod": "4.6.7"
+  }
+}

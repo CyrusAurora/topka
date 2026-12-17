@@ -5,11 +5,11 @@ import { countOutcome, emptyLedgerCounts, identityKeyFor, recordMaterial, type L
 import { enqueue, QUEUES } from "../jobs/queue.ts";
 import { queueProcessing } from "../jobs/content.ts";
 import { BudgetExceededError } from "../providers/receipts.ts";
-import { fetchRss } from "./rss.ts";
-import { allowed, fetchDetail, fetchWebList, type DetailNeed } from "./web-list.ts";
+import { bootKernel } from "../kernel.ts";
+import { allowed, fetchDetail, type DetailNeed } from "./web-list.ts";
 import { unsupportedConfig } from "./config-keys.ts";
-import { fetchJsonList } from "./json-list.ts";
-import { fetchXSearch, planXShards, readXSearch, shardHandle, shardQuery, SHARDABLE_SQL, tweetToCandidate, type XBacklog, type XRead } from "./x.ts";
+import { sourceKind } from "./kinds.ts";
+import { planXShards, readXSearch, shardHandle, shardQuery, SHARDABLE_SQL, tweetToCandidate, type XBacklog, type XRead } from "./x.ts";
 import { FetchError, type Candidate, type SourceRow } from "./types.ts";
 
 export interface CollectResult {
@@ -108,10 +108,11 @@ export async function collectSource(sourceId: string, opts: { force?: boolean } 
   const source = await loadSource(sourceId);
   if (!source) return { sourceId, status: "skipped", found: 0, created: 0, revised: 0, error: "missing" };
   if (!source.enabled && !opts.force) return { sourceId, status: "skipped", found: 0, created: 0, revised: 0, error: "paused" };
-  if (source.kind === "mp_account" || source.kind === "external") {
-    // WeChat accounts are reconciled by the mp job; external sources only receive reports.
-    return { sourceId, status: "skipped", found: 0, created: 0, revised: 0 };
-  }
+  // Source kinds come from plugins (built in: ../builtin/sources.ts). A kind without a reader is never
+  // collected here: WeChat accounts are reconciled by the mp job; external sources only receive reports.
+  await bootKernel();
+  const kind = sourceKind(source.kind);
+  if (kind && !kind.read) return { sourceId, status: "skipped", found: 0, created: 0, revised: 0 };
 
   const [run] = await sql<{ id: number }[]>`INSERT INTO fetch_runs (source_id) VALUES (${sourceId}) RETURNING id`;
   const firstImport = !source.cursor?.initializedAt;
@@ -122,29 +123,16 @@ export async function collectSource(sourceId: string, opts: { force?: boolean } 
     // A config entry this kind does not implement fails the run, visibly, instead of being ignored.
     const unsupported = unsupportedConfig(source.kind, source.config);
     if (unsupported.length) throw new FetchError(`unsupported config: ${unsupported.join(", ")}`);
-    let candidates: Candidate[];
+    if (!kind?.read) throw new FetchError(`no plugin reads sources of kind ${source.kind}`);
+    const got = await kind.read(source, { force: opts.force, firstImport });
+    let candidates: Candidate[] = got.candidates;
     let nextCursor: Record<string, unknown> = { ...(source.cursor ?? {}) };
-    let detail: Record<string, unknown> | null = null;
-    if (source.kind === "rss") {
-      const rss = await fetchRss(source, opts);
-      candidates = rss.candidates;
-      // The first import has a smaller backfill cap than later runs: allow the next run to read
-      // the ordinary window before accepting 304s. Persist validators only after store succeeds.
-      if (!firstImport) nextCursor.rss = rss.validator;
-      else delete nextCursor.rss;
-      if (rss.notModified) detail = { notModified: true, httpStatus: 304 };
+    // The reader's cursor entries are written only after the store succeeds; an undefined entry removes it.
+    for (const [key, value] of Object.entries(got.cursor ?? {})) {
+      if (value === undefined) delete nextCursor[key];
+      else nextCursor[key] = value;
     }
-    else if (source.kind === "web_list") candidates = await fetchWebList(source);
-    else if (source.kind === "json_list") candidates = await fetchJsonList(source);
-    else {
-      const x = await fetchXSearch(source);
-      candidates = x.candidates;
-      if (x.lastId) nextCursor.lastTweetId = x.lastId;
-      // A search longer than one run keeps its position for the next runs (shown in the admin).
-      if (x.backlog.length) nextCursor.xBacklog = x.backlog;
-      else delete nextCursor.xBacklog;
-      detail = { pages: x.pages, truncated: x.truncated, backlog: x.backlog.length, backlogPages: x.backlogPages, dropped: x.dropped };
-    }
+    let detail: Record<string, unknown> | null = got.detail ?? null;
     found = candidates.length;
     candidates = candidates.filter((c) => allowed(c.url, source)).map((c) => rewriteUrl(c, source)).filter((c) => !noiseFiltered(c, source));
     const beforeInclude = candidates.length;
@@ -167,8 +155,8 @@ export async function collectSource(sourceId: string, opts: { force?: boolean } 
     if (firstImport) {
       const cutoff = Date.now() - backfillMonths * 30 * 86400000;
       candidates = candidates.filter((c) => !c.publishedAt || c.publishedAt.getTime() >= cutoff).slice(0, backfillLimit);
-    } else if (source.kind !== "x_search") {
-      // X keeps every post it read: its watermark already covers them, so a cut here would lose them.
+    } else if (!kind.keepsAllItems) {
+      // A kind that keeps every item it read (X: its watermark already covers them) is not cut here.
       candidates = candidates.slice(0, MAX_ITEMS_PER_RUN);
     }
 
@@ -194,7 +182,7 @@ export async function collectSource(sourceId: string, opts: { force?: boolean } 
       });
     }
     // Capped items must be read again on a later run: keep no validator, so no 304 until they are stored.
-    if (capped > 0) delete nextCursor.rss;
+    if (capped > 0) for (const key of kind.validatorKeys ?? []) delete nextCursor[key];
     if (excluded || capped) detail = { ...(detail ?? {}), ...(excluded ? { excluded } : {}), ...(capped ? { capped } : {}) };
     const detailBudget = Number(d?.maxFetches ?? 0);
     let detailUsed = 0;

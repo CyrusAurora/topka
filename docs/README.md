@@ -12,7 +12,7 @@ The tutorial and the README are in Chinese and English; everything else is in En
 - [Adapt it to another industry](customize.md): the `industry/` pack, step by step.
 - [Selection](selection.md): the editorial rubric and how to recalibrate it.
 - [Alerts](alerts.md): the webhook that tells you when collection or the budget breaks.
-- [Plugins](plugins.md): extra code on a running site via `TOPKA_PLUGINS`.
+- [Plugins](plugins.md): add source kinds, free model providers, alert channels or chat routes with `@topka/plugin-sdk`.
 
 ## How it works
 

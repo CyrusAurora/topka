@@ -6,7 +6,8 @@
 // Delivery goes through sendAlert: the alert webhook (ALERT_WEBHOOK_URL, Feishu-compatible) and/or the ops chat
 // (internal-chat fallback; off unless FEISHU_INTERNAL_ENABLED). An alert or recovery no outlet took is retried next run.
 import { sql } from "../db.ts";
-import { beijingDay, beijingStamp, duration, formatAlert, formatRecovery, sendAlert, type Finding, type Level } from "../notify/feishu.ts";
+import { beijingDay, beijingStamp, duration, formatAlert, formatRecovery, type Finding, type Level } from "../notify/feishu.ts";
+import { sendAlert } from "../notify/alert.ts";
 import { backupConfigured } from "./backup.ts";
 
 const REPEAT_MS: Record<Exclude<Level, "digest">, number> = { now: 3600_000, today: 24 * 3600_000 };

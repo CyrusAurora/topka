@@ -3,20 +3,22 @@
 // (llm.ts keeps serving OpenRouter itself through the free guard of free-models.ts). Nothing here can
 // bill anything: a provider joins only when configured and offering models that cost zero right now,
 // and a refusal benches the provider or the route according to what the provider actually said.
-import { credential } from "../config.ts";
-import { freeGuardOn } from "./free-models.ts";
+//
+// The providers themselves are plugins (../builtin/models.ts registers the built-in ones through the
+// plugin kernel); this file decides their order, benches them and reads what they offer.
+import type { ProviderRoute } from "@topka/plugin-sdk";
+import { modelProvider, modelProviders } from "./model-providers.ts";
 import { secondsToUtcMidnight } from "./receipts.ts";
 
-export type ProviderId = "opencode" | "agnes" | "openrouter";
+/** A registered provider's id (built in: "opencode", "agnes", "openrouter"). */
+export type ProviderId = string;
+export type { ProviderRoute } from "@topka/plugin-sdk";
 
-export interface ProviderRoute {
-  provider: ProviderId; service: string; baseUrl: string; apiKey: string; extra?: Record<string, unknown>;
-  /** OPENCODE_TRANSPORT=cli: calls go through the official CLI (./opencode-cli.ts). */
-  transport?: "cli";
-}
+/** The OpenRouter fallback: llm.ts serves it through the free guard of free-models.ts, not a route. */
+export const OPENROUTER: ProviderId = "openrouter";
 
 /** Request fields for one provider (AGNES_EXTRA_JSON / OPENCODE_EXTRA_JSON); an unreadable value falls back. */
-function extraJson(value: string | undefined, fallback?: Record<string, unknown>): Record<string, unknown> | undefined {
+export function extraJson(value: string | undefined, fallback?: Record<string, unknown>): Record<string, unknown> | undefined {
   if (!value?.trim()) return fallback;
   try {
     const v = JSON.parse(value) as unknown;
@@ -30,49 +32,29 @@ function extraJson(value: string | undefined, fallback?: Record<string, unknown>
  * tasks switch the reasoning off (its SGLang chat template reads enable_thinking). */
 export const AGNES_DEFAULT_EXTRA = { chat_template_kwargs: { enable_thinking: false } };
 
-const PROVIDER_IDS: readonly string[] = ["opencode", "agnes", "openrouter"];
 const DEFAULT_PROVIDER_ORDER = "opencode,agnes,openrouter";
 
 function splitList(raw: string): string[] {
   return [...new Set(raw.split(",").map((s) => s.trim()).filter(Boolean))];
 }
 
-/** A provider takes calls when it is configured: a key for OpenCode and Agnes, the LLM_FREE_MODELS
- * guard for the OpenRouter fallback. */
-function configured(p: ProviderId): boolean {
-  return p === "opencode" ? !!credential("models", "OPENCODE_API_KEY")
-    : p === "agnes" ? !!credential("models", "AGNES_API_KEY")
-    : freeGuardOn("llm");
-}
-
-/** LLM_PROVIDER_ORDER (comma list, default "opencode,agnes,openrouter"), keeping only known ids that
- * are configured: opencode needs OPENCODE_API_KEY, agnes needs AGNES_API_KEY, openrouter needs
- * freeGuardOn("llm") (from ./free-models.ts). Duplicates removed. */
+/** LLM_PROVIDER_ORDER (comma list, default "opencode,agnes,openrouter"), keeping only registered ids
+ * whose provider is configured (built in: opencode needs OPENCODE_API_KEY, agnes needs AGNES_API_KEY,
+ * openrouter needs freeGuardOn("llm") from ./free-models.ts). Duplicates removed. */
 export function providerOrder(): ProviderId[] {
   const wanted = splitList(process.env.LLM_PROVIDER_ORDER?.trim() || DEFAULT_PROVIDER_ORDER);
-  return wanted.filter((p): p is ProviderId => PROVIDER_IDS.includes(p)).filter((p) => configured(p));
+  return wanted.filter((p) => modelProvider(p)?.configured() ?? false);
 }
 
-/** True when the chain has at least one of opencode/agnes configured (otherwise llm.ts keeps the old
- * OpenRouter-only path). */
+/** True when a provider other than the OpenRouter fallback is configured (otherwise llm.ts keeps the
+ * old OpenRouter-only path). */
 export function chainOn(): boolean {
-  return configured("opencode") || configured("agnes");
+  return modelProviders().some((p) => p.id !== OPENROUTER && p.configured());
 }
 
 /** The route a provider serves calls on. Never log it or carry it anywhere else: it holds the key. */
 export function routeFor(p: ProviderId): ProviderRoute | null {
-  if (p === "opencode") {
-    const apiKey = credential("models", "OPENCODE_API_KEY");
-    if (!apiKey) return null;
-    const transport = process.env.OPENCODE_TRANSPORT === "cli" ? { transport: "cli" as const } : {};
-    return { provider: "opencode", service: "opencode", baseUrl: credential("models", "OPENCODE_BASE_URL") || "https://opencode.ai/inference/openai/v1", apiKey, extra: extraJson(process.env.OPENCODE_EXTRA_JSON), ...transport };
-  }
-  if (p === "agnes") {
-    const apiKey = credential("models", "AGNES_API_KEY");
-    if (!apiKey) return null;
-    return { provider: "agnes", service: "agnes", baseUrl: credential("models", "AGNES_BASE_URL") || "https://apihub.agnes-ai.com/v1", apiKey, extra: extraJson(process.env.AGNES_EXTRA_JSON, AGNES_DEFAULT_EXTRA) };
-  }
-  return null; // openrouter: llm.ts goes through its own path
+  return modelProvider(p)?.route() ?? null; // openrouter: llm.ts goes through its own path
 }
 
 /** OpenCode's free list = ids in the live list ∩ ids ending "-free" on the docs page ∩ models.dev
@@ -172,9 +154,7 @@ export function allowedOpencode(models: string[], allow: string | undefined): st
  * its inventory; Agnes the one model the deployment picks (default agnes-3.0-flash); OpenRouter none
  * — llm.ts keeps serving OpenRouter itself through the free guard. */
 export async function candidateModels(p: ProviderId): Promise<string[]> {
-  if (p === "opencode") return allowedOpencode(await opencodeFreeModels(), process.env.OPENCODE_ALLOW);
-  if (p === "agnes") return [process.env.AGNES_MODEL || "agnes-3.0-flash"];
-  return [];
+  return (await modelProvider(p)?.candidates()) ?? [];
 }
 
 const benches = new Map<string, { until: number; reason: string }>();
@@ -216,7 +196,7 @@ export function resetFreeChain(): void {
  * truncated). Check the rules in this order; null means the caller rethrows. */
 export function classifyRejection(p: ProviderId, status: number, text: string, retryAfter?: number): { scope: "provider" | "route"; seconds: number; reason: string } | null {
   if (/FreeTierError|free tier can only be used/i.test(text)) return { scope: "provider", seconds: secondsToUtcMidnight(), reason: "free tier refused" };
-  if (status === 402 || (p === "agnes" && /billing|insufficient|balance|quota|credit|payment/i.test(text))) return { scope: "provider", seconds: secondsToUtcMidnight(), reason: "billing/quota" };
+  if (status === 402 || modelProvider(p)?.quotaPattern?.test(text)) return { scope: "provider", seconds: secondsToUtcMidnight(), reason: "billing/quota" };
   if (status === 401 || status === 403) return { scope: "provider", seconds: 3600, reason: `HTTP ${status}` };
   if (status === 429) return { scope: "route", seconds: retryAfter ?? 60, reason: "HTTP 429" };
   if (status === 404) return { scope: "route", seconds: 3600, reason: "HTTP 404" };

@@ -5,6 +5,24 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+Plugins get one package to build on, and Topka's own sources, model providers and alert channels are
+now plugins written the same way. Nothing changes for readers or for an existing deployment.
+
+- **`@topka/plugin-sdk`**: `definePlugin` with a name, the services it uses, a settings schema and
+  `apply`. A plugin can add a source kind, a free model provider, an alert channel or a chat route.
+  Settings that do not pass the schema, or an `apply` that throws, stop startup with the reason, and
+  nothing the plugin registered stays behind. See [docs/plugins.md](docs/plugins.md).
+- **Plugin packages**: `TOPKA_PLUGINS` also takes a package directory whose `package.json` names
+  the entry, the Topka versions it works with (`engines.topka`) and the processes it runs in. A
+  package for another Topka version is refused before any of its code runs. `TOPKA_PLUGIN_CONFIG`
+  passes settings by plugin name. Plugins written for 1.0 load as before.
+- **Built-in plugins**: the RSS, web list, JSON, X, WeChat and external-report source kinds, the
+  OpenCode, Agnes and OpenRouter providers, and the webhook and Feishu alert channels load through
+  the same kernel. Receipts, budgets, the 08:00 issue of at most 3 items and pages that never call a
+  model stay in the core.
+- **Sources of a plugin's kind**: the admin API creates them and the worker collects them once
+  `COLLECT_KINDS` lists the kind. The database no longer lists the allowed kinds (migration 0068).
+
 ## [1.0.3] - 2026-12-05
 
 Up-to-date images and dependencies, and an English site that stays English for every new reader.

@@ -217,7 +217,8 @@ language (`users.locale`, `zh-CN` or `en`). Both are set in Settings or with `PA
 
 | Variable | Default | Required | Description |
 | --- | --- | --- | --- |
-| `TOPKA_PLUGINS` | empty | No | Comma-separated module paths (relative to the working directory or absolute) loaded at startup. See [plugins.md](plugins.md). |
+| `TOPKA_PLUGINS` | empty | No | Comma-separated plugin packages or modules (relative to the working directory or absolute) loaded at startup. See [plugins.md](plugins.md). |
+| `TOPKA_PLUGIN_CONFIG` | empty | No | Plugin settings as a JSON object keyed by plugin name, e.g. `{"my-pager":{"url":"https://pager.example.com/hook"}}`. Keep keys and tokens in their own variables. |
 
 ## Development and tests only
 

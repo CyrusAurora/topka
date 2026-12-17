@@ -6,6 +6,7 @@
 // 4. A request whose outcome is unknown (timeout after sending, crash mid-flight) is not re-sent by the
 //    caller. ops.recover releases it once after 30 minutes (admin/runs.ts), so a lost answer costs at
 //    most one repeat; after that it waits for the admin.
+import { ProviderRejectedError } from "@topka/plugin-sdk";
 import { sql, type Db } from "../db.ts";
 import { sha256, stableJson } from "../lib/ids.ts";
 
@@ -29,16 +30,9 @@ export class ReceiptUnknownError extends Error {
   }
 }
 
-/** Raised by a call when the provider clearly did not accept (and will not bill) the request. */
-export class ProviderRejectedError extends Error {
-  readonly status: number | null;
-  readonly retryable: boolean;
-  constructor(message: string, status: number | null, retryable: boolean) {
-    super(message);
-    this.status = status;
-    this.retryable = retryable;
-  }
-}
+// Raised by a call when the provider clearly did not accept (and will not bill) the request. Defined in
+// the plugin contract, so a plugin's chat route throws the very class the core checks for.
+export { ProviderRejectedError };
 
 export interface CallOutcome {
   response: unknown;

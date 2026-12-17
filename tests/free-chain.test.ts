@@ -6,6 +6,9 @@ import { test } from "node:test";
 import {
   benchProvider, benchRoute, chainOn, classifyRejection, isBenched, opencodeFreeFrom, providerOrder, resetFreeChain,
 } from "../packages/backend/src/providers/free-chain.ts";
+import { bootKernel } from "@topka/backend/kernel";
+
+await bootKernel(); // the built-in plugins fill the registries the sync accessors read
 
 test("a model is free only when the live list, a -free id on the docs page and all-zero models.dev costs agree", () => {
   const live = { data: [

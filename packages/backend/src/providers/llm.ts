@@ -11,6 +11,7 @@ import { benchedSeconds, benchProvider, benchRoute, candidateModels, chainOn, cl
 import { opencodeCliComplete } from "./opencode-cli.ts";
 import { benchChatRoute, chatRouteBenched, interactiveChatRoutes, type ChatRouteCompleteInput, type ChatRouteCompletion } from "./chat-routes.ts";
 import { DEMO_MODEL_ID, DEMO_PURPOSES, demoComplete, demoModelOn } from "./demo-model.ts";
+import { bootKernel } from "../kernel.ts";
 
 export type Route = {
   provider: string;
@@ -214,6 +215,7 @@ async function userKeyRoute(userId: string): Promise<(Route & { model: string })
 export async function chatJson<S extends z.ZodType>(opts: ChatJsonOptions<S>): Promise<ChatJsonResult<z.infer<S>>> {
   const spec = MODELS[opts.model];
   if (!spec) throw new Error(`Unknown model ${opts.model}`);
+  await bootKernel(); // the free chain's providers are plugins
   // The built-in demo model (demo-model.ts) answers its few purposes when no real model is set up; it
   // is free and offline, so the MODEL_CALLS_ENABLED valve does not apply to it.
   const demo = spec.key === "default" && DEMO_PURPOSES.has(opts.purpose) && demoModelOn();

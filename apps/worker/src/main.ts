@@ -13,7 +13,7 @@ import { freeGuardOn, freeStatus } from "@topka/backend/providers/free-models";
 
 assertProductionSecrets([["auth", "IMG_PROXY_SIGN_SECRET"]]);
 
-await loadPlugins();
+await loadPlugins({ process: "worker" });
 const boss = await getBoss();
 await dropQueues();
 await registerContentJobs(boss);

@@ -1,83 +1,185 @@
 # Plugins
 
-A plugin is a local ES module that runs when the API, the worker or a chat-capable script starts.
-Plugins are optional: without `TOPKA_PLUGINS` the core is complete and makes no external calls
-beyond the providers you configured.
+A plugin adds something to a running Topka: a new kind of source, a provider of free models, a place
+operations alerts go, or a route that answers the assistant's chat. Topka's own RSS, web list, JSON
+and X readers, its OpenCode, Agnes and OpenRouter providers, and its webhook and Feishu alert
+channels are plugins too, written the same way.
 
-Plugins are trusted code. They run in the same process as the server, can read every environment
-variable and can register routes that spend model budget. Only load modules you control; there is no
-sandbox, no signature check and no remote loader.
+Plugins are optional. Without `TOPKA_PLUGINS` Topka is complete and makes no calls beyond the
+providers you configured.
 
-## Loading
+Plugins are trusted code. They run in the server's process, can read every environment variable and
+can register routes that spend model budget. Only load plugins you control: there is no sandbox, no
+signature check and no remote install.
 
-<!-- doc-test: skip a .env line naming example plugin files that do not ship -->
-```bash
-TOPKA_PLUGINS=./plugins/example.ts,./plugins/audit.ts
-```
+## A first plugin
 
-- Comma-separated module paths, relative to the process working directory (or absolute).
-- Each module is imported dynamically; a path may be `.ts` on Node.js 24 or a built `.js`.
-- The loader calls the module's default export when it is a function, otherwise its `register`
-  function, exactly once per process. Neither is present: a warning is logged and loading continues.
-- A module that throws stops startup with that error, so a broken plugin cannot be ignored silently.
-- The API, the worker and scripts are separate processes; each loads the list and registers its own
-  routes. Nothing is shared across processes.
-
-## Route contract
-
-`registerInteractiveChatRoute` adds a route for **interactive** calls on the `default` model. The
-first enabled route that is not benched answers the call. Background work (collection, scoring,
-grouping, reports) never uses plugin routes.
+A plugin depends on one package, `@topka/plugin-sdk`. This one sends operations alerts to a
+command-line pager:
 
 <!-- doc-test: typecheck -->
 ```ts
-import { registerInteractiveChatRoute } from "@topka/backend/providers/chat-routes";
-import { ProviderRejectedError } from "@topka/backend/providers/receipts";
+import { definePlugin, z } from "@topka/plugin-sdk";
 
-export default function register() {
-  registerInteractiveChatRoute({
-    id: "my-chat",
-    provider: "my-provider",
-    service: "my-service",
-    model: () => process.env.MY_CHAT_MODEL ?? "my-model",
-    enabled: () => !!process.env.MY_CHAT_URL,
-    async complete({ messages, temperature, maxTokens, timeoutMs }) {
-      const res = await fetch(process.env.MY_CHAT_URL!, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ model: process.env.MY_CHAT_MODEL, messages, temperature, max_tokens: maxTokens }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (res.status === 402) throw new ProviderRejectedError("quota used up", 402, false);
-      if (res.status === 429) throw new ProviderRejectedError("busy", 429, true);
-      if (res.status === 504) throw new ProviderRejectedError("timeout", 504, true);
-      if (!res.ok) throw new ProviderRejectedError(`HTTP ${res.status}`, 502, true);
-      const body = (await res.json()) as { model: string; choices: Array<{ message: { content: string } }> };
-      return { text: body.choices[0].message.content, model: body.model };
-    },
-  });
-}
+export default definePlugin({
+  name: "my-pager",
+  inject: ["notify"],
+  config: z.object({ url: z.url(), quiet: z.boolean().default(false) }),
+  apply(ctx, config) {
+    ctx.notify.register({
+      channel: "pager",
+      async send({ text }) {
+        if (config.quiet) return "skipped";
+        const res = await fetch(config.url, { method: "POST", body: text, signal: AbortSignal.timeout(10_000) });
+        return res.ok ? "sent" : "failed";
+      },
+    });
+    ctx.logger.info("pager ready");
+  },
+});
 ```
 
-Fields:
+Load it and give it its settings:
 
-| Field | Description |
+<!-- doc-test: skip a .env excerpt naming a plugin file that does not ship -->
+```bash
+TOPKA_PLUGINS=./plugins/my-pager.ts
+TOPKA_PLUGIN_CONFIG={"my-pager":{"url":"https://pager.example.com/hook"}}
+```
+
+When the process starts, the log says `plugin loaded`. Settings that do not pass the schema stop the
+process with the reason, for example `plugin "my-pager" failed to load: invalid config ...`.
+
+## What a plugin is
+
+| Field | What it does |
+| --- | --- |
+| `name` | Unique among loaded plugins. For a published plugin, use its npm package name. |
+| `inject` | The services it uses: `sources`, `models`, `notify`. Asking for anything else is refused. |
+| `config` | Optional schema for its settings (the SDK includes zod as `z`; any [Standard Schema](https://standardschema.dev) validator works). Defaults are filled in before `apply` runs. |
+| `apply(ctx, config)` | Registers what the plugin adds. May be async. |
+
+Everything `apply` registers through `ctx` is undone when the plugin unloads, and also when `apply`
+throws halfway: a plugin either loads completely or leaves nothing behind. For timers, connections
+and other resources, use `ctx.effect`:
+
+<!-- doc-test: typecheck -->
+```ts
+import { definePlugin } from "@topka/plugin-sdk";
+
+export default definePlugin({
+  name: "my-heartbeat",
+  apply(ctx) {
+    ctx.effect(() => {
+      const timer = setInterval(() => ctx.logger.info("still here"), 60_000);
+      return () => clearInterval(timer);
+    });
+  },
+});
+```
+
+`ctx.logger` writes one JSON line per call, with the plugin's name. Never log keys or tokens.
+
+## What a plugin can register
+
+### A source kind
+
+`ctx.sources.register` adds a kind of source. The admin API (`POST /api/admin/sources`) creates
+sources of that kind, and the worker collects them on their schedule once `COLLECT_KINDS` lists the
+kind.
+Topka checks what `read` returns the way it checks its own readers: URL rules, noise filters, the
+first-import limit, daily caps and duplicates all still apply.
+
+<!-- doc-test: typecheck -->
+```ts
+import { definePlugin } from "@topka/plugin-sdk";
+
+export default definePlugin({
+  name: "my-changelog",
+  inject: ["sources"],
+  apply(ctx) {
+    ctx.sources.register({
+      kind: "changelog",
+      configKeys: ["url"],
+      async read(source) {
+        const res = await fetch(source.config.url, { signal: AbortSignal.timeout(30_000) });
+        const entries = (await res.json()) as Array<{ link: string; title: string; date: string }>;
+        return {
+          candidates: entries.map((e) => ({ url: e.link, title: e.title, publishedAt: new Date(e.date) })),
+          cursor: { lastSeen: entries[0]?.link },
+        };
+      },
+    });
+  },
+});
+```
+
+| Field | What it does |
+| --- | --- |
+| `kind` | The kind's name: lower case, digits, `-` and `_`. One plugin owns each kind. |
+| `read(source, { force, firstImport })` | Reads the listing. Leave it out for a kind whose items arrive another way; such sources are never collected on a schedule. |
+| `configKeys` | The keys a source of this kind may set. Any other key fails the run with "unsupported config". |
+| `cursor` (returned) | Saved with the source once the run is stored, and handed back as `source.cursor` next time. A key set to `undefined` is removed. |
+| `detail` (returned) | Facts shown with the run in the admin. |
+| `validatorKeys` | Cursor keys such as an ETag. Topka drops them when it held items back, so the next run reads everything again. |
+| `keepsAllItems` | The kind's own watermark covers every item it read, so a run is never cut at 60 items. |
+
+A source whose kind no loaded plugin reads fails each run with the reason, so it never stops silently.
+
+### A free model provider
+
+`ctx.models.registerProvider` adds a provider to the free background chain. `LLM_PROVIDER_ORDER`
+names the providers to use, in order; a provider takes calls once `configured()` returns true.
+
+<!-- doc-test: typecheck -->
+```ts
+import { definePlugin } from "@topka/plugin-sdk";
+
+export default definePlugin({
+  name: "my-local-models",
+  inject: ["models"],
+  apply(ctx) {
+    ctx.models.registerProvider({
+      id: "local",
+      configured: () => !!process.env.LOCAL_MODELS_URL,
+      route: () => ({ provider: "local", service: "local", baseUrl: process.env.LOCAL_MODELS_URL!, apiKey: "none" }),
+      candidates: async () => ["qwen3-8b"],
+      quotaPattern: /quota exceeded/i,
+    });
+  },
+});
+```
+
+Then `LLM_PROVIDER_ORDER=local,opencode`. Only list models that cost nothing: the chain is for free
+models, and every call still goes through receipts and budgets.
+
+### An alert channel
+
+`ctx.notify.register` adds a channel that receives every operations alert after the built-in
+webhook and Feishu chat (see the first plugin above). `send` returns `"sent"`, `"disabled"` (not set
+up), `"skipped"`, `"deduped"` or `"limited"` (held back on purpose), or `"failed"`. An alert counts as
+delivered when any channel sent it; a channel that throws counts as failed.
+
+### A chat route
+
+`ctx.models.registerChatRoute` adds a route for **interactive** calls on the `default` model. The
+first enabled route that is not benched answers the call. Background work (collection, scoring,
+grouping, reports) never uses chat routes. [examples/plugins/openai-compatible-chat-route.ts](../examples/plugins/openai-compatible-chat-route.ts)
+is a complete one.
+
+| Field | What it does |
 | --- | --- |
 | `id` | Stable identifier. Registering the same id again replaces the route. |
-| `provider` | Provider name written to the model receipt. |
-| `service` | Service name written to the model receipt. |
+| `provider`, `service` | Written to the model receipt. |
 | `model()` | Model name, read at call time so an environment change needs no restart. |
 | `enabled()` | Read at call time; return `false` to keep the route registered but out of the way. |
-| `complete(input)` | Performs one non-streaming completion and returns `{ text, model?, provider?, usage? }`. |
+| `complete(input)` | One non-streaming completion. Returns `{ text, model?, provider?, usage? }`. |
 
-`input` contains `messages` (`role`/`content`), `temperature`, `maxTokens` and `timeoutMs`. Return
-`text` even when the provider's response is JSON-wrapped; the core parses and validates it like any
-other route.
+`input` has `messages` (`role`/`content`), `temperature`, `maxTokens` and `timeoutMs`. Return `text`
+even when the provider's response is JSON-wrapped; Topka parses and checks it like any other route.
 
-## Failures and fallback
-
-Throw `ProviderRejectedError(message, status, retryable)` when the route cannot take the call
-(`retryable`: whether trying again later can succeed — `false` for a spent quota, `true` otherwise):
+When the route cannot take the call, throw `ProviderRejectedError(message, status, retryable)` from
+the SDK (`retryable`: whether trying again later can succeed; `false` for a spent quota):
 
 | Status | Meaning | Bench |
 | --- | --- | --- |
@@ -86,34 +188,78 @@ Throw `ProviderRejectedError(message, status, retryable)` when the route cannot 
 | `504` | Timeout | 5 minutes |
 | `502` or any other | Transport failure | 5 minutes |
 
-After a rejection the core benches the route and falls back to the next enabled route. Unusable model
-output (`ModelOutputError`) and an exhausted budget (`BudgetExceededError`) also fall back. Any other
-error is rethrown, which usually fails the request — do not wrap programming errors as rejections.
+After a rejection Topka benches the route and falls back to the next one. Unusable model output and
+an exhausted budget also fall back. Any other error fails the request, so do not wrap programming
+errors as rejections.
 
-## Budgets and receipts
+## What a plugin cannot change
 
-Every call through a plugin route goes through the same model receipt and budget circuit breaker as a
-built-in route. A plugin cannot bypass `MODEL_CALLS_ENABLED`, the daily reserve or the per-user key
-path:
-
-- A signed-in user's own model key always wins over plugin routes.
-- `MODEL_CALLS_ENABLED=false` disables plugin routes too.
+- Every model call goes through the same receipts and budget limits as Topka's own. A plugin cannot
+  bypass `MODEL_CALLS_ENABLED`, the daily reserve or the reader's own key: a signed-in reader's key
+  always comes first.
+- A reader's daily issue is still cut at 08:00 with at most 3 items, and opening a page never calls a
+  model.
 - Receipts record the route's `provider` and `service`, so usage stays auditable.
 
-Keep `complete()` side-effect free apart from the model call; retries are handled by the core's
-fallback path, not by the plugin.
+## Loading
+
+`TOPKA_PLUGINS` is a comma-separated list, relative to the process's working directory or absolute.
+Each entry is one of:
+
+- **A plugin package**: a directory with a `package.json` that says what to load and which Topka
+  versions it works with. Topka checks this before importing anything.
+
+  <!-- doc-test: skip a package.json excerpt for a plugin package that does not ship -->
+  ```json
+  {
+    "name": "topka-plugin-changelog",
+    "version": "0.1.0",
+    "type": "module",
+    "engines": { "topka": "^1.1.0" },
+    "topka": { "plugin": { "entry": "src/index.ts", "processes": ["worker"] } },
+    "dependencies": { "@topka/plugin-sdk": "^1.1.0" }
+  }
+  ```
+
+  `entry` is a path inside the package. `processes` (any of `api`, `worker`, `script`) limits where
+  it loads; leave it out to load everywhere. A package for another Topka version is refused with
+  the reason.
+- **A module** whose default export is a plugin made with `definePlugin`.
+- **A module** with a default function or a `register` function, called once. This is the form
+  plugins used before 1.1 and it still works; new plugins should use `definePlugin`.
+
+`TOPKA_PLUGIN_CONFIG` is a JSON object of settings keyed by plugin name. Keep keys and tokens in their
+own environment variables and read them in the plugin; settings are for everything else.
+
+The API, the worker and scripts are separate processes; each loads the list on its own. A plugin
+that fails to load stops the process with the reason, so a broken plugin is never skipped silently.
+A path may be `.ts` (Node.js 24 runs it directly) or a built `.js`.
 
 ## Testing
 
-Tests can register a fake route directly without a plugin file:
+`createKernel` from `@topka/plugin-sdk/kernel` loads a plugin against services you provide, so a
+plugin can be tested without a database:
 
 <!-- doc-test: typecheck -->
 ```ts
-import { resetChatRoutes, clearChatRoutes } from "@topka/backend/providers/chat-routes";
+import assert from "node:assert/strict";
+import { definePlugin } from "@topka/plugin-sdk";
+import { createKernel } from "@topka/plugin-sdk/kernel";
 
-resetChatRoutes();   // forget benches
-clearChatRoutes();   // remove routes registered by earlier tests
+const channels: string[] = [];
+const kernel = createKernel({
+  services: {
+    sources: { register: () => () => {} },
+    models: { registerProvider: () => () => {}, registerChatRoute: () => () => {} },
+    notify: { register: (n) => (channels.push(n.channel), () => void channels.splice(channels.indexOf(n.channel), 1)) },
+  },
+});
+await kernel.load(definePlugin({ name: "t", apply: (ctx) => void ctx.notify.register({ channel: "x", send: async () => "sent" }) }));
+assert.deepEqual(channels, ["x"]);
+await kernel.dispose();
+assert.deepEqual(channels, []);
 ```
 
-Register the fake route in the test, then call the normal chat entry point. Reset the route
-registry after the test so another test's plugin does not leak into it.
+To test against Topka itself, `await bootKernel()` from `@topka/backend/kernel` returns the running
+kernel with the built-in plugins loaded; load yours with `kernel.load(plugin, config)` and remove it
+with `kernel.unload(name)`.

@@ -84,7 +84,7 @@ export function registerProjects(app: FastifyInstance) {
     const user = await sessionOf(req);
     if (!user) return sendProblem(req, reply, { status: 401, code: "unauthorized", detail: "请先登录。" });
     const regions = parseRegionFilter((req.query as { regions?: string } | undefined)?.regions);
-    return { packs: await listSourcePacks(sql, regions.length ? { regions } : undefined), instance: instanceSetup() };
+    return { packs: await listSourcePacks(sql, regions.length ? { regions } : undefined), instance: await instanceSetup() };
   });
 
   app.post("/api/projects", async (req, reply) => {

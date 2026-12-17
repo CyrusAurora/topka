@@ -7,36 +7,10 @@
 // benches the route (402 -> 6h, 429 -> 20s, else 300s) and falls back. ModelOutputError and
 // BudgetExceededError also fall back; any other error is rethrown.
 
-export interface ChatRouteMessage {
-  role: string;
-  content: string;
-}
+import type { InteractiveChatRoute } from "@topka/plugin-sdk";
 
-export interface ChatRouteCompleteInput {
-  messages: ChatRouteMessage[];
-  temperature: number;
-  maxTokens: number;
-  timeoutMs: number;
-}
-
-export interface ChatRouteCompletion {
-  text: string;
-  model?: string;
-  provider?: string;
-  usage?: Record<string, unknown> | null;
-}
-
-export interface InteractiveChatRoute {
-  /** Stable id: registering again with the same id replaces the route. */
-  id: string;
-  provider: string;
-  service: string;
-  /** Read at call time, so an environment change applies without a restart. */
-  model(): string;
-  /** Read at call time; false keeps the route out of the way without unregistering it. */
-  enabled(): boolean;
-  complete(input: ChatRouteCompleteInput): Promise<ChatRouteCompletion>;
-}
+// The route types are part of the plugin contract (@topka/plugin-sdk); re-exported for existing imports.
+export type { ChatRouteCompleteInput, ChatRouteCompletion, ChatRouteMessage, InteractiveChatRoute } from "@topka/plugin-sdk";
 
 const routes: InteractiveChatRoute[] = [];
 const benched = new Map<string, { until: number; reason: string }>();
@@ -45,6 +19,12 @@ export function registerInteractiveChatRoute(route: InteractiveChatRoute): void 
   const at = routes.findIndex((r) => r.id === route.id);
   if (at >= 0) routes[at] = route;
   else routes.push(route);
+}
+
+/** Removes this route object (a plugin unloading); a later registration under the same id stays. */
+export function unregisterInteractiveChatRoute(route: InteractiveChatRoute): void {
+  const at = routes.indexOf(route);
+  if (at >= 0) routes.splice(at, 1);
 }
 
 /** Registered routes in priority order (first enabled route wins). */

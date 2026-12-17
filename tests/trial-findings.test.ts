@@ -26,6 +26,9 @@ import { noChangeDetail } from "@topka/backend/projects/today";
 import { REPLIES } from "@topka/backend/assistant/replies";
 import { publishedPort, siteAddress } from "@topka/contracts/address";
 import { z } from "zod";
+import { bootKernel } from "@topka/backend/kernel";
+
+await bootKernel(); // the built-in plugins fill the registries the sync accessors read
 
 const T = tag();
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -188,7 +191,7 @@ test("F2 the demo model never analyses articles: other purposes still need a rea
     }), (e: Error) => !/demo/i.test(e.message), "analysis is not answered by the demo model");
   });
   assert.equal(typeof demoAnswer, "function");
-  assert.equal(instanceSetup().analysisOn, false, "the project page and wizard are told analysis is off");
+  assert.equal((await instanceSetup()).analysisOn, false, "the project page and wizard are told analysis is off");
 });
 
 test("F2 docs give the free options with exact lines, and the UI links resolve to real headings", () => {

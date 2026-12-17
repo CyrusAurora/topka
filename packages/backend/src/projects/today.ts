@@ -289,7 +289,7 @@ export async function buildToday(project: OwnedProject, userId: string, opts: { 
     window: { since: since.toISOString(), until: until.toISOString(), basis },
     checkpoint: { readThrough: iso(checkpoint), ackSeq: cp.ackSeq, receiptId: cp.receiptId },
     snapshot: { id: snapshotId, ackSeq: cp.ackSeq, acknowledgementAllowed: acknowledgementAllowed(result) },
-    sources: { linked: counts?.linked ?? 0, active: counts?.active ?? 0, scheduled: counts?.scheduled ?? 0, ...instanceSetup() },
+    sources: { linked: counts?.linked ?? 0, active: counts?.active ?? 0, scheduled: counts?.scheduled ?? 0, ...(await instanceSetup()) },
     coverage: { satisfied, sources: coverage },
     unassessed,
     result,

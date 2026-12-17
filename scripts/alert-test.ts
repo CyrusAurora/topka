@@ -3,7 +3,8 @@
 //   node --env-file=.env scripts/alert-test.ts        (npm run alerts:test)
 // Exit code 0 when an outlet took it, 1 when one refused it, 2 when no outlet is configured.
 import { closeDb, sql } from "@topka/backend/db";
-import { beijingStamp, sendAlert } from "@topka/backend/notify/feishu";
+import { sendAlert } from "@topka/backend/notify/alert";
+import { beijingStamp } from "@topka/backend/notify/feishu";
 
 const now = Date.now();
 const result = await sendAlert("🧪 告警通道测试", [

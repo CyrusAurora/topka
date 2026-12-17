@@ -9,6 +9,7 @@
 //   HISTORY_ANALYSIS_RESERVE model calls kept for fresh items (default 150)
 //   STALE_ANALYSIS_HOURS    anything published longer ago is skipped, history or not (default 72; 0 = off)
 import { sql } from "../db.ts";
+import { bootKernel } from "../kernel.ts";
 import { candidateModels, isBenched, providerOrder } from "../providers/free-chain.ts";
 import { openRouterQuota } from "../providers/free-models.ts";
 import { BudgetExceededError, interactiveReserve } from "../providers/receipts.ts";
@@ -93,6 +94,7 @@ export async function serviceLeftToday(service: string): Promise<number | null> 
 /** Model calls left today: the capacity of every usable provider (Agnes, OpenCode while it still offers
  * free models, OpenRouter's own remaining minus the reserves it keeps for chat). null = unlimited. */
 export async function callsLeftToday(): Promise<number | null> {
+  await bootKernel(); // the free chain's providers are plugins
   const order = providerOrder();
   if (!order.length) return serviceLeftToday("llm"); // no chain, no free guard: the OpenRouter-only path
   let total = 0;

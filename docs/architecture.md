@@ -68,6 +68,19 @@ Domain logic lives in `packages/backend/` (sources, ingest, editorial/LLM, event
 issues, publication, accounts, providers); shared types and constants in
 `packages/contracts/`; everything industry-specific in `industry/`.
 
+## Plugins
+
+Source kinds, free model providers, alert channels and chat routes are plugins, the built-in ones
+included ([plugins.md](plugins.md)). Each process boots one kernel: it loads the built-in plugins
+(`packages/backend/src/builtin/`), then whatever `TOPKA_PLUGINS` lists. A plugin only sees
+`@topka/plugin-sdk`. Underneath, the kernel is [Cordis](https://www.npmjs.com/package/@deepseek-ai/cordis)
+(the build DeepSeek Harness publishes, MIT), so everything a plugin registers is undone when it
+unloads or fails halfway.
+
+The core keeps what makes Topka what it is: receipts and budgets around every paid call, the 08:00
+issue of at most 3 items, the reader's own key first, and pages that never call a model. Plugins add
+to the registries around that; they do not replace it.
+
 ## Invariants worth keeping
 
 These rules are what makes the system safe to extend (they are the same rules given to coding
@@ -133,7 +146,9 @@ agents in [AGENTS.md](../AGENTS.md)):
 | `database/seeds/` | Seed data the migrations and `scripts/seed.ts` load |
 | `deploy/` | Reverse-proxy example (Caddy); `docker-compose.yml` at the root is the supported stack |
 | `examples/` | Example plugin ([plugins.md](plugins.md)) |
-| `packages/backend/src/plugins.ts`, `providers/chat-routes.ts` | Plugin loader (`TOPKA_PLUGINS`) and the interactive chat route API |
+| `packages/plugin-sdk/` | `@topka/plugin-sdk`: the plugin contract, `definePlugin`, the kernel and the package manifest check |
+| `packages/backend/src/builtin/` | The built-in plugins: source kinds, free model providers, alert channels |
+| `packages/backend/src/kernel.ts`, `plugins.ts` | The process's kernel (built-ins first) and the `TOPKA_PLUGINS` loader |
 
 ## Reader-facing routes
 

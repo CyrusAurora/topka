@@ -5,12 +5,10 @@ import { sql } from "../db.ts";
 import { enqueue, QUEUES } from "../jobs/queue.ts";
 import { republishKey } from "../jobs/publication.ts";
 import { normalizeUrl } from "../lib/url.ts";
-import { fetchJsonList } from "../sources/json-list.ts";
-import { fetchRss } from "../sources/rss.ts";
+import { bootKernel } from "../kernel.ts";
 import { assertSupportedConfig } from "../sources/config-keys.ts";
+import { sourceKind } from "../sources/kinds.ts";
 import type { SourceRow } from "../sources/types.ts";
-import { fetchWebList } from "../sources/web-list.ts";
-import { fetchXSearch } from "../sources/x.ts";
 import { audit } from "./auth.ts";
 
 export class Conflict extends Error {
@@ -73,14 +71,13 @@ export async function sourceDetail(id: string) {
 /** Fetches a source (saved or draft) and returns what it would collect, without storing anything. */
 export async function previewSource(draft: Pick<SourceRow, "id" | "kind" | "config"> & Partial<SourceRow>) {
   const source = { name: draft.id, enabled: true, cursor: null, tier: "T2", participation_mode: "editorial", ...draft } as SourceRow;
+  await bootKernel();
   assertSupportedConfig(source.kind, source.config);
   const started = Date.now();
-  let candidates;
-  if (source.kind === "rss") candidates = (await fetchRss(source, { force: true })).candidates;
-  else if (source.kind === "web_list") candidates = await fetchWebList(source);
-  else if (source.kind === "json_list") candidates = await fetchJsonList(source);
-  else if (source.kind === "x_search") candidates = (await fetchXSearch(source)).candidates;
-  else throw new Invalid(`preview is not available for ${source.kind} sources`);
+  // Whatever plugin reads this kind reads it here too, without storing anything or moving its cursor.
+  const reader = sourceKind(source.kind)?.read;
+  if (!reader) throw new Invalid(`preview is not available for ${source.kind} sources`);
+  const { candidates } = await reader(source, { force: true, firstImport: true });
   return {
     ms: Date.now() - started,
     count: candidates.length,
@@ -138,7 +135,8 @@ const CreateSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9][a-z0-9-]{2,79}$/),
     name: z.string().min(1).max(200),
-    kind: z.enum(["rss", "web_list", "json_list", "x_search", "mp_account", "external"]),
+    // Any kind a loaded plugin provides (built in: rss, web_list, json_list, x_search, mp_account, external).
+    kind: z.string().regex(/^[a-z][a-z0-9_-]{0,62}$/),
     config: z.record(z.string(), z.unknown()),
     tier: z.enum(["T1", "T1_5", "T2", "EXCLUDE_MP"]).default("T2"),
     participation_mode: z.enum(["editorial", "hot_signal", "isolated"]).default("editorial"),
@@ -173,7 +171,9 @@ export async function findDuplicateSource(kind: string, config: Record<string, u
 
 export async function createSource(input: unknown, actor: string) {
   const s = CreateSchema.parse(input);
-  assertSupportedConfig(s.kind, s.config);
+  await bootKernel();
+  if (!sourceKind(s.kind)) throw new Invalid(`no plugin provides sources of kind ${s.kind}`);
+  assertSupportedConfig(s.kind as SourceRow["kind"], s.config);
   const dup = await findDuplicateSource(s.kind, s.config);
   if (dup) return { created: false as const, duplicate: dup };
   const [row] = await sql`

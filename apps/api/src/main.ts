@@ -14,7 +14,7 @@ if (config.environmentName === "production" && !(config.adminPassword && config.
   throw new Error("Refusing to start in production: set ADMIN_PASSWORD (at least 12 characters) or configure Feishu sign-in");
 }
 
-await loadPlugins();
+await loadPlugins({ process: "api" });
 const app = await buildApp();
 await app.listen({ port: config.apiPort, host: process.env.API_HOST || "127.0.0.1" });
 startHeartbeat(`api:${config.apiPort}`);

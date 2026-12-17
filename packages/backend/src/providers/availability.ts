@@ -9,6 +9,7 @@ import { config, credential } from "../config.ts";
 import { encryptionConfigured, listKeys, resolveUserLlmKey } from "../accounts/user-keys.ts";
 import { interactiveChatRoutes } from "./chat-routes.ts";
 import { chainOn } from "./free-chain.ts";
+import { bootKernel } from "../kernel.ts";
 import { freeGuardOn } from "./free-models.ts";
 import { demoModelOn } from "./demo-model.ts";
 
@@ -55,6 +56,7 @@ export interface ModelStatus {
 }
 
 export async function modelStatus(userId: string): Promise<ModelStatus> {
+  await bootKernel(); // the free chain's providers are plugins
   const instance = instanceModelStatus();
   const byokAvailable = encryptionConfigured();
   const keys = await listKeys(userId);

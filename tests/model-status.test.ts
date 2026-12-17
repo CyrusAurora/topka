@@ -11,6 +11,9 @@ import { upsertKey, deleteKey, resolveUserLlmKey } from "@topka/backend/accounts
 import { SESSION_COOKIE } from "@topka/backend/accounts/session";
 import { instanceModelStatus, modelStatus } from "@topka/backend/providers/availability";
 import { buildApp } from "../apps/api/src/app.ts";
+import { bootKernel } from "@topka/backend/kernel";
+
+await bootKernel(); // the built-in plugins fill the registries the sync accessors read
 
 const T = tag();
 const MASTER = Buffer.from("0123456789abcdef0123456789abcdef", "utf8").toString("base64");
