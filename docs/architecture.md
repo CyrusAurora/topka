@@ -70,7 +70,7 @@ issues, publication, accounts, providers); shared types and constants in
 
 ## Plugins
 
-Source kinds, free model providers, alert channels and chat routes are plugins, the built-in ones
+Source kinds, free model providers, alert channels, chat routes and MCP tools/resources are plugins, the built-in ones
 included ([plugins.md](plugins.md)). Each process boots one kernel: it loads the built-in plugins
 (`packages/backend/src/builtin/`), then whatever `TOPKA_PLUGINS` lists. A plugin only sees
 `@topka/plugin-sdk`. Underneath, the kernel is [Cordis](https://www.npmjs.com/package/@deepseek-ai/cordis)
@@ -147,7 +147,8 @@ agents in [AGENTS.md](../AGENTS.md)):
 | `deploy/` | Reverse-proxy example (Caddy); `docker-compose.yml` at the root is the supported stack |
 | `examples/` | Example plugin ([plugins.md](plugins.md)) |
 | `packages/plugin-sdk/` | `@topka/plugin-sdk`: the plugin contract, `definePlugin`, the kernel and the package manifest check |
-| `packages/backend/src/builtin/` | The built-in plugins: source kinds, free model providers, alert channels |
+| `packages/backend/src/builtin/` | The built-in plugins: source kinds, free model providers, alert channels, MCP tools and resources |
+| `packages/backend/src/mcp/` | Stateless Streamable HTTP MCP server (`/mcp`), tool/resource registry, untrusted content formatting ([mcp.md](mcp.md)) |
 | `packages/backend/src/kernel.ts`, `plugins.ts` | The process's kernel (built-ins first) and the `TOPKA_PLUGINS` loader |
 
 ## Reader-facing routes

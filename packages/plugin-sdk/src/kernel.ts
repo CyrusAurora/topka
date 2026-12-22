@@ -4,7 +4,7 @@
 // imports it, so the framework underneath can change without touching a plugin.
 import { Context } from "@deepseek-ai/cordis";
 import { isPlugin, type PluginContext, type PluginLogger, type TopkaPlugin } from "./index.ts";
-import { SERVICE_NAMES, type Dispose, type InteractiveChatRoute, type ModelProvider, type Notifier, type ServiceName, type SourceItem, type SourceKind, type SourceSpec, type TopkaServices } from "./contract.ts";
+import { SERVICE_NAMES, type Dispose, type InteractiveChatRoute, type McpInputSchema, type McpResource, type McpTool, type ModelProvider, type Notifier, type ServiceName, type SourceItem, type SourceKind, type SourceSpec, type TopkaServices } from "./contract.ts";
 
 export type PluginState = "loading" | "active" | "failed" | "disposed";
 
@@ -89,6 +89,10 @@ export function createKernel(options: KernelOptions): Kernel {
       },
       notify: {
         register: (notifier: Notifier) => track("notify.register(" + notifier.channel + ")", () => services.notify.register(notifier)),
+      },
+      mcp: {
+        registerTool: <S extends McpInputSchema>(tool: McpTool<S>) => track("mcp.registerTool(" + tool.name + ")", () => services.mcp.registerTool(tool)),
+        registerResource: (resource: McpResource) => track("mcp.registerResource(" + resource.name + ")", () => services.mcp.registerResource(resource)),
       },
       effect(setup) {
         ctx.effect(() => {

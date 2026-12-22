@@ -55,7 +55,7 @@ process with the reason, for example `plugin "my-pager" failed to load: invalid 
 | Field | What it does |
 | --- | --- |
 | `name` | Unique among loaded plugins. For a published plugin, use its npm package name. |
-| `inject` | The services it uses: `sources`, `models`, `notify`. Asking for anything else is refused. |
+| `inject` | The services it uses: `sources`, `models`, `notify`, `mcp`. Asking for anything else is refused. |
 | `config` | Optional schema for its settings (the SDK includes zod as `z`; any [Standard Schema](https://standardschema.dev) validator works). Defaults are filled in before `apply` runs. |
 | `apply(ctx, config)` | Registers what the plugin adds. May be async. |
 
@@ -192,6 +192,13 @@ After a rejection Topka benches the route and falls back to the next one. Unusab
 an exhausted budget also fall back. Any other error fails the request, so do not wrap programming
 errors as rejections.
 
+### An MCP tool or resource
+
+`ctx.mcp.registerTool` and `ctx.mcp.registerResource` expose extra capabilities on `/mcp` (see
+[docs/mcp.md](mcp.md)). Every tool declares its `scope` (`read` or `write:projects`) and receives
+the authenticated `caller` (`userId`, `tokenId`, `scopes`). Always scope queries to `caller.userId`
+and fence any external text before returning it.
+
 ## What a plugin cannot change
 
 - Every model call goes through the same receipts and budget limits as Topka's own. A plugin cannot
@@ -252,6 +259,7 @@ const kernel = createKernel({
     sources: { register: () => () => {} },
     models: { registerProvider: () => () => {}, registerChatRoute: () => () => {} },
     notify: { register: (n) => (channels.push(n.channel), () => void channels.splice(channels.indexOf(n.channel), 1)) },
+    mcp: { registerTool: () => () => {}, registerResource: () => () => {} },
   },
 });
 await kernel.load(definePlugin({ name: "t", apply: (ctx) => void ctx.notify.register({ channel: "x", send: async () => "sent" }) }));

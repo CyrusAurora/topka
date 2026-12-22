@@ -22,6 +22,13 @@ now plugins written the same way. Nothing changes for readers or for an existing
   model stay in the core.
 - **Sources of a plugin's kind**: the admin API creates them and the worker collects them once
   `COLLECT_KINDS` lists the kind. The database no longer lists the allowed kinds (migration 0068).
+- **Personal MCP server (`/mcp`)**: stateless Streamable HTTP server built on
+  `@modelcontextprotocol/server`, authenticated with per-user Bearer tokens (`/api/me/mcp-tokens`,
+  SHA-256 hashed at rest, scoped to `read` / `write:projects`, revocable, rate-limited; migration
+  0069). Ships built-in tools (`get_today_issue`, `list_past_issues`, `get_issue`,
+  `list_projects`, `propose_project_change`, `confirm_project_change`) and resources
+  (`topka://issue/today`, `topka://issue/{date}`, `topka://projects`) loaded as a built-in plugin.
+  Reads spend zero model budget and fence untrusted source content. See [docs/mcp.md](docs/mcp.md).
 
 ## [1.0.3] - 2026-12-05
 

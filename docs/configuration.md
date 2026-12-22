@@ -219,6 +219,7 @@ language (`users.locale`, `zh-CN` or `en`). Both are set in Settings or with `PA
 | --- | --- | --- | --- |
 | `TOPKA_PLUGINS` | empty | No | Comma-separated plugin packages or modules (relative to the working directory or absolute) loaded at startup. See [plugins.md](plugins.md). |
 | `TOPKA_PLUGIN_CONFIG` | empty | No | Plugin settings as a JSON object keyed by plugin name, e.g. `{"my-pager":{"url":"https://pager.example.com/hook"}}`. Keep keys and tokens in their own variables. |
+| `MCP_TOKEN_PER_MINUTE` | `60` | No | Requests per minute allowed per personal MCP token on `/mcp`. See [mcp.md](mcp.md). |
 
 ## Development and tests only
 

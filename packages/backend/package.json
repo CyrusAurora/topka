@@ -8,12 +8,13 @@
     "./*": "./src/*.ts"
   },
   "dependencies": {
-    "@topka/contracts": "*",
-    "@topka/industry": "*",
-    "@topka/plugin-sdk": "*",
+    "@modelcontextprotocol/server": "2.5.0",
     "@mozilla/readability": "0.6.0",
     "@node-rs/argon2": "2.2.2",
     "@paralleldrive/cuid2": "3.3.0",
+    "@topka/contracts": "*",
+    "@topka/industry": "*",
+    "@topka/plugin-sdk": "*",
     "cheerio": "1.2.0",
     "fast-xml-parser": "5.12.1",
     "linkedom": "0.18.15",

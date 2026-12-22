@@ -23,6 +23,8 @@ export const LIMITS = {
   lead: { max: 30, timeWindow: minute },
   /** Anonymous feedback: a screenshot upload is expensive, and the body is already size-limited. */
   feedback: { max: 20, timeWindow: minute },
+  /** Authenticated MCP Streamable HTTP calls per client address (per-token and auth-fail ceilings also apply). */
+  mcp: { max: 120, timeWindow: minute },
 } as const;
 
 /** What a refused request carries to the error handler: the seconds until the window frees. */

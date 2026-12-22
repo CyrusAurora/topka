@@ -12,7 +12,8 @@ The tutorial and the README are in Chinese and English; everything else is in En
 - [Adapt it to another industry](customize.md): the `industry/` pack, step by step.
 - [Selection](selection.md): the editorial rubric and how to recalibrate it.
 - [Alerts](alerts.md): the webhook that tells you when collection or the budget breaks.
-- [Plugins](plugins.md): add source kinds, free model providers, alert channels or chat routes with `@topka/plugin-sdk`.
+- [Plugins](plugins.md): add source kinds, free model providers, alert channels, chat routes or MCP tools with `@topka/plugin-sdk`.
+- [MCP server](mcp.md): connect Claude Code, Codex, Grok Build, Antigravity or Copilot with a personal token.
 
 ## How it works
 

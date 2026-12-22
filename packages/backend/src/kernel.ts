@@ -5,6 +5,7 @@ import { createKernel, type Kernel } from "@topka/plugin-sdk/kernel";
 import { registerInteractiveChatRoute, unregisterInteractiveChatRoute } from "./providers/chat-routes.ts";
 import { registerModelProvider } from "./providers/model-providers.ts";
 import { registerNotifier } from "./notify/channels.ts";
+import { registerMcpResource, registerMcpTool } from "./mcp/registry.ts";
 import { registerSourceKind } from "./sources/kinds.ts";
 
 let booting: Promise<Kernel> | null = null;
@@ -21,6 +22,7 @@ async function boot(): Promise<Kernel> {
         },
       },
       notify: { register: registerNotifier },
+      mcp: { registerTool: registerMcpTool, registerResource: registerMcpResource },
     },
   });
   // Imported here, not at the top: the built-ins import modules that themselves await bootKernel().

@@ -13,6 +13,7 @@ import { closeDb, sql } from "@topka/backend/db";
 import { stopBoss } from "@topka/backend/jobs/queue";
 import { bootKernel } from "@topka/backend/kernel";
 import { sendAlert } from "@topka/backend/notify/alert";
+import { mcpResources, mcpTools, registerMcpResource, registerMcpTool } from "@topka/backend/mcp/registry";
 import { notifiers, registerNotifier } from "@topka/backend/notify/channels";
 import { loadPluginList, loadPlugins, topkaVersion } from "@topka/backend/plugins";
 import { interactiveChatRoutes } from "@topka/backend/providers/chat-routes";
@@ -57,11 +58,14 @@ test("the built-in sources, providers and channels load as plugins, once per pro
     "topka-source-rss", "topka-source-web-list", "topka-source-json-list", "topka-source-x", "topka-source-mp-account", "topka-source-external",
     "topka-provider-opencode", "topka-provider-agnes", "topka-provider-openrouter",
     "topka-notify-webhook", "topka-notify-feishu",
+    "topka-mcp",
   ]);
   assert.ok(kernel.list().every((p) => p.state === "active" && p.origin === "builtin"));
   assert.deepEqual(sourceKinds(), ["rss", "web_list", "json_list", "x_search", "mp_account", "external"]);
   assert.deepEqual(modelProviders().map((p) => p.id), ["opencode", "agnes", "openrouter"]);
   assert.deepEqual(notifiers().map((n) => n.channel), ["webhook", "feishu"]);
+  assert.deepEqual(mcpTools().map((t) => t.name), ["get_today_issue", "list_past_issues", "get_issue", "list_projects", "propose_project_change", "confirm_project_change"]);
+  assert.deepEqual(mcpResources().map((r) => r.name), ["today-issue", "issue-by-date", "projects"]);
   assert.match(topkaVersion(), /^\d+\.\d+\.\d+/);
 });
 
@@ -72,6 +76,15 @@ test("a registry refuses a second owner and malformed entries", () => {
   assert.throws(() => registerModelProvider({ id: "" } as never), /needs an id/);
   assert.throws(() => registerNotifier({ channel: "feishu", send: async () => "sent" }), /notify channel "feishu" is already registered/);
   assert.throws(() => registerNotifier({ channel: "" } as never), /needs a channel name/);
+  assert.throws(() => registerMcpTool({ name: "get_today_issue", title: "x", description: "x", scope: "read", run: async () => ({ text: "" }) }), /already registered/);
+  assert.throws(() => registerMcpTool({ name: "Bad-Name", title: "x", description: "x", scope: "read", run: async () => ({ text: "" }) }), /lower case/);
+  assert.throws(() => registerMcpTool({ name: "bad_scope", title: "x", description: "x", scope: "admin" as never, run: async () => ({ text: "" }) }), /unknown scope/);
+  assert.throws(() => registerMcpTool({ name: "no_run", title: "x", description: "x", scope: "read" } as never), /needs a run function/);
+  assert.throws(() => registerMcpResource({ name: "today-issue", title: "x", description: "x", uri: "topka://other", scope: "read", read: async () => null }), /already registered/);
+  assert.throws(() => registerMcpResource({ name: "", title: "x", description: "x", uri: "topka://x", scope: "read", read: async () => null }), /needs a name/);
+  assert.throws(() => registerMcpResource({ name: "bad-uri", title: "x", description: "x", uri: "not-a-uri", scope: "read", read: async () => null }), /needs a URI/);
+  assert.throws(() => registerMcpResource({ name: "bad-res-scope", title: "x", description: "x", uri: "topka://x", scope: "admin" as never, read: async () => null }), /unknown scope/);
+  assert.throws(() => registerMcpResource({ name: "no-read", title: "x", description: "x", uri: "topka://x", scope: "read" } as never), /needs a read function/);
   // A disposer only removes its own registration, and only once.
   const undo = registerSourceKind({ kind: "tmp-" + T });
   undo();

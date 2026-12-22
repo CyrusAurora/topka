@@ -47,6 +47,7 @@
     "e2e": "node --import ./tests/hermetic-env.ts --test --test-concurrency=1 --test-timeout=180000 e2e/*.test.ts"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
     "@types/node": "26.6.11",
     "@types/sanitize-html": "2.16.2",
     "@types/semver": "7.7.1",

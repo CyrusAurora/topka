@@ -12,6 +12,7 @@ import { registerProjects } from "./routes/projects.ts";
 import { registerDiscovery } from "./routes/discovery.ts";
 import { registerAssistant } from "./routes/assistant.ts";
 import { registerUserKeys } from "./routes/user-keys.ts";
+import { registerMcp } from "./routes/mcp.ts";
 import { registerSourceHealth } from "./routes/source-health.ts";
 import { registerIngest } from "./routes/ingest.ts";
 import { registerMedia } from "./routes/media.ts";
@@ -77,6 +78,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerDiscovery(app);
   registerAssistant(app);
   registerUserKeys(app);
+  registerMcp(app);
   registerSourceHealth(app);
 
   registerIngest(app);

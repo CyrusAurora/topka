@@ -69,6 +69,7 @@ export function resolveRedirect(pathname: string, search: string): RedirectDecis
  */
 export const API_OWNED_PATTERNS: RegExp[] = [
   /^\/api\//,
+  /^\/mcp$/,
   /^\/feed(\.xml|\/.*)?$/,
   /^\/(rss|rss\.xml|atom\.xml|openapi-v1\.json|llms\.txt|sitemap\.xml)$/,
   /^\/(robots\.txt|manifest\.webmanifest)$/,

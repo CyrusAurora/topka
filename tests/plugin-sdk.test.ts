@@ -8,7 +8,7 @@ import { checkManifest } from "@topka/plugin-sdk/manifest";
 
 /** Services that keep what is registered in plain arrays, so a test can see registrations come and go. */
 function fakeServices() {
-  const live = { sources: [] as string[], providers: [] as string[], routes: [] as string[], notifiers: [] as string[] };
+  const live = { sources: [] as string[], providers: [] as string[], routes: [] as string[], notifiers: [] as string[], mcpTools: [] as string[], mcpResources: [] as string[] };
   const add = (list: string[], id: string): Dispose => {
     list.push(id);
     return () => {
@@ -20,6 +20,7 @@ function fakeServices() {
     sources: { register: (k) => add(live.sources, k.kind) },
     models: { registerProvider: (p) => add(live.providers, p.id), registerChatRoute: (r) => add(live.routes, r.id) },
     notify: { register: (n) => add(live.notifiers, n.channel) },
+    mcp: { registerTool: (t) => add(live.mcpTools, t.name), registerResource: (r) => add(live.mcpResources, r.name) },
   };
   return { live, services };
 }
@@ -34,13 +35,15 @@ test("a plugin registers through its context and unloading undoes every registra
   let cleaned = 0;
   const plugin = definePlugin({
     name: "everything",
-    inject: ["sources", "models", "notify"],
+    inject: ["sources", "models", "notify", "mcp"],
     apply(ctx) {
       assert.equal(ctx.name, "everything");
       ctx.sources.register({ kind: "demo" });
       ctx.models.registerProvider({ id: "free", configured: () => true, route: () => null, candidates: async () => [] });
       ctx.models.registerChatRoute(route("chat"));
       ctx.notify.register({ channel: "pager", send: async () => "sent" });
+      ctx.mcp.registerTool({ name: "ping", title: "Ping", description: "d", scope: "read", run: async () => ({ text: "pong" }) });
+      ctx.mcp.registerResource({ name: "note", title: "Note", description: "d", uri: "topka://note", scope: "read", read: async () => ({ text: "hi" }) });
       ctx.effect(() => () => void (cleaned += 1));
       ctx.effect(() => undefined); // an effect without cleanup is fine
       ctx.logger.info("ready", { n: 1 });
@@ -50,12 +53,12 @@ test("a plugin registers through its context and unloading undoes every registra
   });
   assert.equal(isPlugin(plugin), true);
   await kernel.load(plugin);
-  assert.deepEqual(live, { sources: ["demo"], providers: ["free"], routes: ["chat"], notifiers: ["pager"] });
+  assert.deepEqual(live, { sources: ["demo"], providers: ["free"], routes: ["chat"], notifiers: ["pager"], mcpTools: ["ping"], mcpResources: ["note"] });
   assert.deepEqual(kernel.list(), [{ name: "everything", origin: "builtin", state: "active" }]);
   assert.deepEqual(lines.map(([level, msg, f]) => [level, msg, f.plugin]), [["info", "ready", "everything"], ["warn", "careful", "everything"], ["error", "broken", "everything"]]);
 
   assert.equal(await kernel.unload("everything"), true);
-  assert.deepEqual(live, { sources: [], providers: [], routes: [], notifiers: [] });
+  assert.deepEqual(live, { sources: [], providers: [], routes: [], notifiers: [], mcpTools: [], mcpResources: [] });
   assert.equal(cleaned, 1);
   assert.deepEqual(kernel.list(), []);
   assert.equal(await kernel.unload("everything"), false, "unloading twice is a no-op");
