@@ -68,7 +68,7 @@ test("a registration can be undone early, and unloading does not undo it twice",
   const { live, services } = fakeServices();
   const kernel = createKernel({ services, log: () => {} });
   let undo: Dispose = () => {};
-  await kernel.load(definePlugin({ name: "early", apply(ctx) {
+  await kernel.load(definePlugin({ name: "early", inject: ["models"], apply(ctx) {
     undo = ctx.models.registerChatRoute(route("a"));
     ctx.models.registerChatRoute(route("b"));
   } }), undefined, "/plugins/early.ts");
@@ -85,6 +85,7 @@ test("config passes the plugin's schema: defaults are filled in, bad config stop
   const seen: unknown[] = [];
   const plugin = definePlugin({
     name: "configured",
+    inject: ["sources"],
     config: z.object({ limit: z.number().int().positive().default(5), label: z.string().optional() }).strict(),
     apply(ctx, config) {
       seen.push(config);
@@ -111,7 +112,7 @@ test("a plugin whose apply throws leaves nothing behind", async () => {
   const { live, services } = fakeServices();
   const kernel = createKernel({ services, log: () => {} });
   let cleaned = false;
-  const failing = definePlugin({ name: "half", async apply(ctx) {
+  const failing = definePlugin({ name: "half", inject: ["sources"], async apply(ctx) {
     ctx.sources.register({ kind: "half" });
     ctx.effect(() => () => void (cleaned = true));
     await Promise.resolve();
@@ -129,7 +130,7 @@ test("a registry that refuses a registration fails the load the same way", async
     throw new Error("source kind " + JSON.stringify(k.kind) + " is already registered");
   };
   const kernel = createKernel({ services, log: () => {} });
-  await assert.rejects(kernel.load(definePlugin({ name: "dup", apply: (ctx) => void ctx.sources.register({ kind: "rss" }) })), /plugin "dup" failed to load: source kind "rss" is already registered/);
+  await assert.rejects(kernel.load(definePlugin({ name: "dup", inject: ["sources"], apply: (ctx) => void ctx.sources.register({ kind: "rss" }) })), /plugin "dup" failed to load: source kind "rss" is already registered/);
 });
 
 test("malformed plugins, duplicate names and unknown services are refused before anything runs", async () => {
@@ -151,7 +152,7 @@ test("a cleanup that throws is logged and the unload still finishes", async () =
   const { live, services } = fakeServices();
   const lines: Array<[string, string, Record<string, unknown>]> = [];
   const kernel = createKernel({ services, log: (level, msg, fields) => lines.push([level, msg, fields]) });
-  await kernel.load(definePlugin({ name: "messy", apply(ctx) {
+  await kernel.load(definePlugin({ name: "messy", inject: ["sources"], apply(ctx) {
     ctx.effect(() => () => {
       throw new Error("socket already closed");
     });
@@ -219,4 +220,47 @@ test("a manifest names its entry and the Topka versions it works with", () => {
   assert.deepEqual(problems(manifest({ name: "", version: "one" })), ["name is missing", "version is not a semantic version"]);
   assert.deepEqual(problems(null), ["package.json is not an object"]);
   assert.deepEqual(problems([]), ["package.json is not an object"]);
+});
+
+
+test("inject is enforced at runtime: calling an undeclared service throws", async () => {
+  const { services } = fakeServices();
+  const kernel = createKernel({ services });
+  const cases: Array<["sources" | "models" | "notify" | "mcp", (ctx: any) => void]> = [
+    ["sources", (ctx) => ctx.sources.register({ kind: "x" })],
+    ["models", (ctx) => ctx.models.registerChatRoute(route("x"))],
+    ["notify", (ctx) => ctx.notify.register({ channel: "x", send: async () => "sent" })],
+    ["mcp", (ctx) => ctx.mcp.registerTool({ name: "x", title: "X", description: "d", scope: "read", run: async () => ({ text: "ok" }) })],
+  ];
+  for (const [svc, fn] of cases) {
+    await assert.rejects(
+      () => kernel.load(definePlugin({ name: "no-" + svc, apply: (ctx) => void fn(ctx) })),
+      new RegExp('must declare inject: \\["' + svc + '"\\] to use ctx\\.' + svc),
+    );
+  }
+});
+
+test("ctx.fetch refuses loopback, private network, cloud metadata, and non-http URLs by default", async () => {
+  const { services } = fakeServices();
+  const kernel = createKernel({ services });
+  let pluginFetch: ((url: string) => Promise<unknown>) | undefined;
+  await kernel.load(
+    definePlugin({
+      name: "fetcher",
+      apply(ctx) {
+        pluginFetch = (url) => ctx.fetch(url);
+      },
+    }),
+  );
+  assert.ok(pluginFetch);
+  for (const url of [
+    "http://127.0.0.1/secret",
+    "http://169.254.169.254/latest/meta-data/",
+    "http://" + ["10", "0", "0", "1"].join(".") + "/internal",
+    "http://[::ffff:127.0.0.1]/mapped",
+    "http://[::1]/local",
+    "file:///etc/passwd",
+  ]) {
+    await assert.rejects(() => pluginFetch!(url), /private|protocol/i, "expected refusal for " + url);
+  }
 });

@@ -8,6 +8,26 @@ export * from "./contract.ts";
 export { z } from "zod";
 export type { StandardSchemaV1 } from "@standard-schema/spec";
 
+export interface PluginFetchOptions {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  timeoutMs?: number;
+  maxRedirects?: number;
+  maxBytes?: number;
+}
+
+export interface PluginFetchResponse {
+  readonly status: number;
+  readonly ok: boolean;
+  readonly url: string;
+  readonly headers: Headers;
+  text(): string;
+  json<T = unknown>(): T;
+}
+
+export type PluginFetch = (url: string, options?: PluginFetchOptions) => Promise<PluginFetchResponse>;
+
 export interface PluginLogger {
   info(msg: string, fields?: Record<string, unknown>): void;
   warn(msg: string, fields?: Record<string, unknown>): void;
@@ -20,6 +40,12 @@ export interface PluginContext extends TopkaServices {
   readonly name: string;
   readonly logger: PluginLogger;
   /**
+   * SSRF-guarded HTTP fetch: refuses loopback, private network and cloud-metadata addresses (including
+   * after DNS resolution and across redirects) unless the deployment explicitly set
+   * ALLOW_PRIVATE_NETWORK_FETCH=true. Use this instead of global fetch().
+   */
+  readonly fetch: PluginFetch;
+  /**
    * Runs setup now and its returned cleanup when the plugin unloads: timers, connections, anything
    * that is not one of the registrations above.
    */
@@ -29,7 +55,10 @@ export interface PluginContext extends TopkaServices {
 export interface TopkaPlugin<C = undefined> {
   /** Unique among loaded plugins; for a published plugin, its npm package name. */
   name: string;
-  /** Services the plugin uses. Asking for one this Topka does not have stops the load. */
+  /**
+   * Services the plugin uses (sources, models, notify, mcp). Calling a service not listed here throws;
+   * asking for a service this Topka does not have stops the load.
+   */
   inject?: readonly ServiceName[];
   /**
    * The plugin's settings, as any Standard Schema validator (the SDK re-exports zod as z). Config that

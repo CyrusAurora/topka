@@ -5,6 +5,7 @@ import { createKernel, type Kernel } from "@topka/plugin-sdk/kernel";
 import { registerInteractiveChatRoute, unregisterInteractiveChatRoute } from "./providers/chat-routes.ts";
 import { registerModelProvider } from "./providers/model-providers.ts";
 import { registerNotifier } from "./notify/channels.ts";
+import { guardedFetch } from "./lib/http-fetch.ts";
 import { registerMcpResource, registerMcpTool } from "./mcp/registry.ts";
 import { registerSourceKind } from "./sources/kinds.ts";
 
@@ -12,6 +13,17 @@ let booting: Promise<Kernel> | null = null;
 
 async function boot(): Promise<Kernel> {
   const kernel = createKernel({
+    fetch: async (url, options) => {
+      const res = await guardedFetch(url, options);
+      return {
+        status: res.status,
+        ok: res.status >= 200 && res.status < 300,
+        url: res.url,
+        headers: res.headers,
+        text: () => res.text(),
+        json: <T = unknown>() => JSON.parse(res.text()) as T,
+      };
+    },
     services: {
       sources: { register: registerSourceKind },
       models: {

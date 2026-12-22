@@ -8,6 +8,7 @@ import { normalizeUrl } from "../lib/url.ts";
 import { bootKernel } from "../kernel.ts";
 import { assertSupportedConfig } from "../sources/config-keys.ts";
 import { sourceKind } from "../sources/kinds.ts";
+import { blockedCandidateUrl, validateSourceRead } from "../sources/validate-read.ts";
 import type { SourceRow } from "../sources/types.ts";
 import { audit } from "./auth.ts";
 
@@ -77,7 +78,16 @@ export async function previewSource(draft: Pick<SourceRow, "id" | "kind" | "conf
   // Whatever plugin reads this kind reads it here too, without storing anything or moving its cursor.
   const reader = sourceKind(source.kind)?.read;
   if (!reader) throw new Invalid(`preview is not available for ${source.kind} sources`);
-  const { candidates } = await reader(source, { force: true, firstImport: true });
+  let candidates;
+  try {
+    candidates = validateSourceRead(source.kind, await reader(source, { force: true, firstImport: true })).candidates;
+  } catch (error) {
+    throw new Invalid(error instanceof Error ? error.message : String(error));
+  }
+  for (const c of candidates) {
+    const reason = await blockedCandidateUrl(c.url);
+    if (reason) throw new Invalid("blocked candidate URL: " + reason);
+  }
   return {
     ms: Date.now() - started,
     count: candidates.length,

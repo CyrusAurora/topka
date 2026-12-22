@@ -193,6 +193,11 @@ async function recordRejection(db: Db, r: Rejection) {
     ON CONFLICT DO NOTHING`;
 }
 
+/** Records a candidate refused by the SSRF URL guard so operators see why it was never stored. */
+export async function recordBlockedUrl(m: MaterialInput, reason: string, db: Db = sql): Promise<void> {
+  await recordRejection(db, { state: "failed", code: "missing-provenance", m, identityKey: null, detail: "blocked URL: " + reason });
+}
+
 export class MaterialRefused extends Error {
   readonly result: MaterialResult;
   constructor(result: MaterialResult) {

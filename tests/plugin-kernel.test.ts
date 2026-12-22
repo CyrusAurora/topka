@@ -3,10 +3,14 @@
 // like a built-in one; its provider joins the free chain; its channel gets operations alerts.
 import { tag } from "./setup.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { createKernel } from "@topka/plugin-sdk/kernel";
+import { checkManifest } from "@topka/plugin-sdk/manifest";
+import { formatFetchError } from "../packages/backend/src/sources/validate-read.ts";
+import { config } from "@topka/backend/config";
 import { definePlugin, type NotifyResult } from "@topka/plugin-sdk";
 import { createSource, previewSource } from "@topka/backend/admin/sources";
 import { closeDb, sql } from "@topka/backend/db";
@@ -96,6 +100,7 @@ test("a plugin's source kind is collected, cursored and previewed like a built-i
   const reads: Array<{ force?: boolean; firstImport: boolean }> = [];
   const plugin = definePlugin({
     name: "test-source-" + T,
+    inject: ["sources"],
     apply(ctx) {
       ctx.sources.register({
         kind: "test-list-" + K,
@@ -161,6 +166,7 @@ test("a plugin's provider joins the free chain in LLM_PROVIDER_ORDER and leaves 
   process.env.LLM_PROVIDER_ORDER = "local-free,opencode";
   const plugin = definePlugin({
     name: "test-provider-" + T,
+    inject: ["models"],
     apply(ctx) {
       ctx.models.registerProvider({
         id: "local-free",
@@ -199,6 +205,7 @@ test("operations alerts go to every channel and report the best outcome", async 
   const texts: string[] = [];
   const plugin = definePlugin({
     name: "test-pager-" + T,
+    inject: ["notify"],
     apply(ctx) {
       ctx.notify.register({
         channel: "pager",
@@ -306,10 +313,163 @@ test("a plugin that cannot load stops the process with the reason", async () => 
 test("a plugin's chat route answers before the built-in chain and leaves on unload", async () => {
   const plugin = definePlugin({
     name: "test-route-" + T,
+    inject: ["models"],
     apply: (ctx) => void ctx.models.registerChatRoute({ id: "test-route-" + T, provider: "t", service: "t", model: () => "m", enabled: () => true, complete: async () => ({ text: "{}" }) }),
   });
   await kernel.load(plugin);
   assert.ok(interactiveChatRoutes().some((r) => r.id === "test-route-" + T));
   await kernel.unload(plugin.name);
   assert.equal(interactiveChatRoutes().some((r) => r.id === "test-route-" + T), false);
+});
+
+
+test("previewSource and collectSource block private, loopback, and cloud-metadata candidate URLs", async () => {
+  const kind = "test-ssrf-" + T;
+  const badUrls = [
+    "http://127.0.0.1/secret",
+    "http://169.254.169.254/latest/meta-data/",
+    "http://" + ["10", "0", "0", "1"].join(".") + "/internal",
+    "http://[::1]/local",
+  ];
+  const plugin = definePlugin({
+    name: "test-ssrf-plugin-" + T,
+    inject: ["sources"],
+    apply(ctx) {
+      ctx.sources.register({
+        kind,
+        configKeys: ["url"],
+        read: async () => ({
+          candidates: badUrls.map((url, i) => ({ url, title: "Bad " + i })),
+        }),
+      });
+    },
+  });
+  await kernel.load(plugin);
+  const srcId = "test-ssrf-src-" + T;
+  const savedAllow = config.allowPrivateNetworkFetch;
+  (config as { allowPrivateNetworkFetch: boolean }).allowPrivateNetworkFetch = false;
+  try {
+    await sql`INSERT INTO sources (id, name, kind, config, enabled) VALUES (${srcId}, 'SSRF test', ${kind}, '{"url":"https://example.com"}'::jsonb, true)`;
+    // Preview must refuse private/metadata URLs with HTTP 400 Invalid
+    await assert.rejects(() => previewSource({ id: srcId, kind: kind as never, config: { url: "https://example.com" } }), /blocked candidate URL/i);
+
+    // Collect must NOT store any blocked URL in articles, and must record rejections
+    const result = await collectSource(srcId, { force: true });
+    assert.equal(result.status, "ok");
+    assert.equal(result.created, 0);
+    const articles = await sql`SELECT url FROM articles WHERE source_id = ${srcId}`;
+    assert.equal(articles.length, 0);
+    const rej = await sql`SELECT detail FROM observation_rejections WHERE source_id = ${srcId}`;
+    assert.equal(rej.length, badUrls.length);
+    assert.ok(rej.every((r) => String(r.detail).startsWith("blocked URL:")));
+  } finally {
+    (config as { allowPrivateNetworkFetch: boolean }).allowPrivateNetworkFetch = savedAllow;
+    await sql`DELETE FROM fetch_runs WHERE source_id = ${srcId}`;
+    await sql`DELETE FROM sources WHERE id = ${srcId}`;
+    await kernel.unload(plugin.name);
+  }
+});
+
+test("previewSource and collectSource validate source plugin read() output at runtime", async () => {
+  const kind = "test-badread-" + T;
+  let nextResult: unknown = null;
+  const plugin = definePlugin({
+    name: "test-badread-plugin-" + T,
+    inject: ["sources"],
+    apply(ctx) {
+      ctx.sources.register({
+        kind,
+        configKeys: [],
+        read: async () => nextResult as never,
+      });
+    },
+  });
+  await kernel.load(plugin);
+  const srcId = "test-badread-src-" + T;
+  try {
+    await sql`INSERT INTO sources (id, name, kind, config, enabled) VALUES (${srcId}, 'Bad read', ${kind}, '{}'::jsonb, true)`;
+    for (const [val, re] of [
+      [null, /must return an object \{ candidates \}/],
+      [{}, /must return a candidates array/],
+      [{ candidates: [{ url: "", title: "ok" }] }, /url must be a non-empty string/],
+      [{ candidates: [{ url: "https://example.com/a", title: "" }] }, /title must be a non-empty string/],
+      [{ candidates: [{ url: "https://example.com/a", title: "ok", publishedAt: new Date("invalid") }] }, /publishedAt must be a valid Date/],
+    ] as Array<[unknown, RegExp]>) {
+      nextResult = val;
+      await assert.rejects(() => previewSource({ id: srcId, kind: kind as never, config: {} }), re);
+      const col = await collectSource(srcId, { force: true });
+      assert.equal(col.status, "failed");
+      assert.match(col.error ?? "", re);
+    }
+  } finally {
+    await sql`DELETE FROM fetch_runs WHERE source_id = ${srcId}`;
+    await sql`DELETE FROM sources WHERE id = ${srcId}`;
+    await kernel.unload(plugin.name);
+  }
+});
+
+test("formatFetchError includes error.cause details such as ECONNREFUSED", () => {
+  const err = new TypeError("fetch failed", { cause: Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:9"), { code: "ECONNREFUSED" }) });
+  const msg = formatFetchError(err);
+  assert.match(msg, /fetch failed/);
+  assert.match(msg, /ECONNREFUSED/);
+});
+
+test("docs/plugins.md and examples/plugins/*/package.json manifests pass checkManifest against repo version", async () => {
+  const rootPkg = JSON.parse(await readFile("package.json", "utf8")) as { version: string };
+
+  // 1. Every JSON code block in docs/plugins.md that declares a topka.plugin manifest
+  const doc = await readFile("docs/plugins.md", "utf8");
+  const jsonBlocks = [...doc.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => m[1]);
+  let checkedDocManifests = 0;
+  for (const block of jsonBlocks) {
+    const parsed = JSON.parse(block) as Record<string, unknown>;
+    if (parsed.topka && typeof parsed.topka === "object") {
+      const res = checkManifest(parsed, rootPkg.version);
+      assert.equal(res.ok, true, "docs/plugins.md manifest failed checkManifest: " + (res.ok ? "" : res.problems.join(", ")));
+      checkedDocManifests += 1;
+    }
+  }
+  assert.ok(checkedDocManifests >= 1, "expected at least one manifest in docs/plugins.md");
+
+  // 2. Every example plugin package under examples/plugins/*/package.json
+  const entries = await readdir("examples/plugins", { withFileTypes: true });
+  let checkedExamples = 0;
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const pkg = JSON.parse(await readFile(join("examples/plugins", entry.name, "package.json"), "utf8")) as Record<string, unknown>;
+    const res = checkManifest(pkg, rootPkg.version);
+    assert.equal(res.ok, true, entry.name + " manifest failed checkManifest: " + (res.ok ? "" : res.problems.join(", ")));
+    checkedExamples += 1;
+  }
+  assert.ok(checkedExamples >= 1, "expected at least one example plugin package");
+});
+
+test("examples/plugins/changelog-source loads, reads via ctx.fetch, and fails on HTTP error", async () => {
+  const mod = await import("../examples/plugins/changelog-source/src/index.ts");
+  let registered: any;
+  const k = createKernel({
+    services: {
+      sources: { register: (def) => { registered = def; return () => {}; } },
+      models: { registerProvider: () => () => {}, registerChatRoute: () => () => {} },
+      notify: { register: () => () => {} },
+      mcp: { registerTool: () => () => {}, registerResource: () => () => {} },
+    },
+    fetch: async (url) => {
+      if (url.includes("fail")) {
+        return { url, status: 503, ok: false, headers: new Headers(), text: () => "unavailable", json: () => { throw new Error("not json"); } };
+      }
+      const body = JSON.stringify([{ link: "https://example.com/v2", title: "v2.0", date: "2026-12-01", summary: "New" }]);
+      return { url, status: 200, ok: true, headers: new Headers(), text: () => body, json: <T>() => JSON.parse(body) as T };
+    },
+  });
+  await k.load(mod.default);
+  assert.equal(registered.kind, "changelog");
+  const out = await registered.read({ id: "s", name: "S", kind: "changelog", config: { url: "https://example.com/cl.json" } }, { force: true, firstImport: true });
+  assert.equal(out.candidates.length, 1);
+  assert.equal(out.candidates[0].url, "https://example.com/v2");
+  await assert.rejects(
+    () => registered.read({ id: "s", name: "S", kind: "changelog", config: { url: "https://example.com/fail" } }, { force: true, firstImport: true }),
+    /HTTP 503/,
+  );
 });

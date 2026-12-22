@@ -29,6 +29,10 @@ now plugins written the same way. Nothing changes for readers or for an existing
   `list_projects`, `propose_project_change`, `confirm_project_change`) and resources
   (`topka://issue/today`, `topka://issue/{date}`, `topka://projects`) loaded as a built-in plugin.
   Reads spend zero model budget and fence untrusted source content. See [docs/mcp.md](docs/mcp.md).
+- **Plugin hardening and example package**: `ctx.fetch` provides SSRF-guarded HTTP for plugins;
+  source plugin `read()` output is validated at runtime and candidate URLs are checked with
+  `assertPublicUrl` at both preview and ingest; `inject` declarations are enforced at runtime; and
+  `examples/plugins/changelog-source/` adds a minimal source plugin package example.
 
 ## [1.0.3] - 2026-12-05
 

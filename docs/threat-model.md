@@ -16,6 +16,7 @@ request comes from.
 | Admin | Sources, budgets, prompts, other readers' metadata, ingest tokens | Readers' stored model keys in plaintext |
 | Source publisher | Serve content the fetchers read | Make the server fetch an arbitrary URL, or read anything beyond the page |
 | Model provider | Answer requests the worker sends | Receive anything the operator did not choose to send |
+| Plugins (`TOPKA_PLUGINS`) | Trusted in-process code loaded by the operator (same OS process, env and DB access; no sandbox) | Only load plugins the operator controls ([plugins.md](plugins.md)); `inject` guards SDK services, not the OS process |
 
 The instance operator sits outside the model: they run the machine and can read the database. The
 project does not pretend to protect data from whoever holds the disk — it protects data *within* the
@@ -37,6 +38,8 @@ application, between its users.
 
 | Surface | The risk | What the code does about it |
 | --- | --- | --- |
+| Plugins (`TOPKA_PLUGINS`) | Untrusted plugin code running with server privileges, or a source plugin returning private/metadata URLs | No sandbox: treat plugins as operator-trusted code ([plugins.md](plugins.md)). Candidate URLs from source plugins are checked with `assertPublicUrl` at preview and ingest, and `ctx.fetch` applies the same SSRF guard. |
+| Personal MCP server (`/mcp`) | Stolen token, cross-user access, brute force, browser CSRF, prompt injection from source text | Tokens are SHA-256 hashed, scoped (`read` / `write:projects`), revocable, and rate-limited; every query filters by token owner; browser cross-origin requests get 403; external source text is fenced in `<untrusted_source_content>` ([mcp.md](mcp.md)). |
 | Source fetchers (RSS, HTML lists, JSON, X, WeChat, external push) | SSRF: a source points at `127.0.0.1`, a link-local address, or a cloud metadata endpoint | URL validation refuses private and loopback targets (see `tests/url.test.ts`); the push endpoint requires `INGEST_TOKEN` |
 | Detail-page and image fetchers | SSRF via a link inside fetched content; image proxy abuse | Same validation; the image proxy URL is signed with `IMG_PROXY_SIGN_SECRET` |
 | Model base URLs (instance and BYOK) | SSRF to an internal service, or a redirect to one | The base URL is validated the same way as any other outbound target (`tests/user-keys.test.ts`) |

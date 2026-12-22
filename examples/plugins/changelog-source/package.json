@@ -1,0 +1,21 @@
+{
+  "name": "topka-plugin-changelog-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "topka": "^1.0.3"
+  },
+  "topka": {
+    "plugin": {
+      "entry": "src/index.ts",
+      "processes": [
+        "api",
+        "worker"
+      ]
+    }
+  },
+  "dependencies": {
+    "@topka/plugin-sdk": "file:../../../packages/plugin-sdk"
+  }
+}

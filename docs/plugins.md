@@ -30,7 +30,7 @@ export default definePlugin({
       channel: "pager",
       async send({ text }) {
         if (config.quiet) return "skipped";
-        const res = await fetch(config.url, { method: "POST", body: text, signal: AbortSignal.timeout(10_000) });
+        const res = await ctx.fetch(config.url, { method: "POST", body: text, timeoutMs: 10_000 });
         return res.ok ? "sent" : "failed";
       },
     });
@@ -55,7 +55,7 @@ process with the reason, for example `plugin "my-pager" failed to load: invalid 
 | Field | What it does |
 | --- | --- |
 | `name` | Unique among loaded plugins. For a published plugin, use its npm package name. |
-| `inject` | The services it uses: `sources`, `models`, `notify`, `mcp`. Asking for anything else is refused. |
+| `inject` | The services it uses: `sources`, `models`, `notify`, `mcp`. Enforced at runtime: calling a service not listed here throws, and asking for an unknown service stops the load. (Plugins still run in-process with no OS sandbox.) |
 | `config` | Optional schema for its settings (the SDK includes zod as `z`; any [Standard Schema](https://standardschema.dev) validator works). Defaults are filled in before `apply` runs. |
 | `apply(ctx, config)` | Registers what the plugin adds. May be async. |
 
@@ -77,6 +77,10 @@ export default definePlugin({
   },
 });
 ```
+
+`ctx.fetch(url, options)` is an SSRF-guarded HTTP client that refuses loopback, private network, and
+cloud-metadata addresses (including after DNS resolution and across redirects) unless
+`ALLOW_PRIVATE_NETWORK_FETCH=true`. Use `ctx.fetch` instead of global `fetch()`.
 
 `ctx.logger` writes one JSON line per call, with the plugin's name. Never log keys or tokens.
 
@@ -102,8 +106,9 @@ export default definePlugin({
       kind: "changelog",
       configKeys: ["url"],
       async read(source) {
-        const res = await fetch(source.config.url, { signal: AbortSignal.timeout(30_000) });
-        const entries = (await res.json()) as Array<{ link: string; title: string; date: string }>;
+        const res = await ctx.fetch(source.config.url, { timeoutMs: 30_000 });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const entries = res.json<Array<{ link: string; title: string; date: string }>>();
         return {
           candidates: entries.map((e) => ({ url: e.link, title: e.title, publishedAt: new Date(e.date) })),
           cursor: { lastSeen: entries[0]?.link },
@@ -118,13 +123,35 @@ export default definePlugin({
 | --- | --- |
 | `kind` | The kind's name: lower case, digits, `-` and `_`. One plugin owns each kind. |
 | `read(source, { force, firstImport })` | Reads the listing. Leave it out for a kind whose items arrive another way; such sources are never collected on a schedule. |
-| `configKeys` | The keys a source of this kind may set. Any other key fails the run with "unsupported config". |
+| `configKeys` | The keys a source of this kind may set. Unknown keys are rejected with HTTP 400 when creating or updating a source in the admin API, and also fail collection runs. |
 | `cursor` (returned) | Saved with the source once the run is stored, and handed back as `source.cursor` next time. A key set to `undefined` is removed. |
 | `detail` (returned) | Facts shown with the run in the admin. |
 | `validatorKeys` | Cursor keys such as an ETag. Topka drops them when it held items back, so the next run reads everything again. |
 | `keepsAllItems` | The kind's own watermark covers every item it read, so a run is never cut at 60 items. |
 
 A source whose kind no loaded plugin reads fails each run with the reason, so it never stops silently.
+Candidate URLs returned by `read()` are checked against the same SSRF guard as built-in readers:
+loopback, private network, and cloud-metadata URLs are rejected at preview (HTTP 400) and refused
+during collection (recorded in `observation_rejections`, never stored in `articles`).
+
+[examples/plugins/changelog-source/](../examples/plugins/changelog-source/) is a complete minimal
+source plugin package. To test a source plugin locally end to end (with `DEV_AUTH_ROLE=admin` and
+`TOPKA_PLUGINS` set on both API and worker):
+
+<!-- doc-test: skip requires a locally running API and worker with DEV_AUTH_ROLE=admin -->
+```bash
+# 1. Fetch the admin CSRF token
+CSRF=$(curl -fsS -c /tmp/topka.jar http://127.0.0.1:3001/api/admin/me | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).csrfToken)")
+
+# 2. Create a source of your plugin's kind (required: id, name, kind, config)
+curl -fsS -b /tmp/topka.jar -X POST http://127.0.0.1:3001/api/admin/sources \
+  -H 'content-type: application/json' -H "x-csrf-token: $CSRF" \
+  -d '{"id":"my-changelog","name":"My Changelog","kind":"changelog","config":{"url":"https://example.com/changelog.json"}}'
+
+# 3. Preview without storing, or trigger an immediate worker collection run
+curl -fsS -b /tmp/topka.jar -X POST http://127.0.0.1:3001/api/admin/sources/my-changelog/preview -H "x-csrf-token: $CSRF"
+curl -fsS -b /tmp/topka.jar -X POST http://127.0.0.1:3001/api/admin/sources/my-changelog/fetch -H "x-csrf-token: $CSRF"
+```
 
 ### A free model provider
 
@@ -222,15 +249,21 @@ Each entry is one of:
     "name": "topka-plugin-changelog",
     "version": "0.1.0",
     "type": "module",
-    "engines": { "topka": "^1.1.0" },
-    "topka": { "plugin": { "entry": "src/index.ts", "processes": ["worker"] } },
-    "dependencies": { "@topka/plugin-sdk": "^1.1.0" }
+    "engines": { "topka": "^1.0.3" },
+    "topka": { "plugin": { "entry": "src/index.ts", "processes": ["api", "worker"] } },
+    "dependencies": { "@topka/plugin-sdk": "file:../topka/packages/plugin-sdk" }
   }
   ```
 
   `entry` is a path inside the package. `processes` (any of `api`, `worker`, `script`) limits where
-  it loads; leave it out to load everywhere. A package for another Topka version is refused with
-  the reason.
+  it loads; leave it out to load everywhere. Source plugins are needed by both `api` (to create and
+  preview sources) and `worker` (to collect them), so include both or omit `processes`; use
+  `["worker"]` only for worker-only plugins such as background alert channels. A package for another
+  Topka version is refused with the reason.
+
+  `@topka/plugin-sdk` is currently `private: true` inside the Topka repository and not yet published
+  to npm. An external plugin directory on the same machine should depend on it via a local `file:`
+  path as shown above (or place the plugin inside the Topka checkout).
 - **A module** whose default export is a plugin made with `definePlugin`.
 - **A module** with a default function or a `register` function, called once. This is the form
   plugins used before 1.1 and it still works; new plugins should use `definePlugin`.
@@ -262,12 +295,12 @@ const kernel = createKernel({
     mcp: { registerTool: () => () => {}, registerResource: () => () => {} },
   },
 });
-await kernel.load(definePlugin({ name: "t", apply: (ctx) => void ctx.notify.register({ channel: "x", send: async () => "sent" }) }));
+await kernel.load(definePlugin({ name: "t", inject: ["notify"], apply: (ctx) => void ctx.notify.register({ channel: "x", send: async () => "sent" }) }));
 assert.deepEqual(channels, ["x"]);
 await kernel.dispose();
 assert.deepEqual(channels, []);
 ```
 
-To test against Topka itself, `await bootKernel()` from `@topka/backend/kernel` returns the running
+For in-repo integration tests against Topka itself (`@topka/backend` is private to this repository), `await bootKernel()` from `@topka/backend/kernel` returns the running
 kernel with the built-in plugins loaded; load yours with `kernel.load(plugin, config)` and remove it
 with `kernel.unload(name)`.

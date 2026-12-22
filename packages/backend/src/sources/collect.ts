@@ -1,7 +1,7 @@
 // Collection run for one source: fetch listing → filter → store material → enqueue processing.
 // A failed fetch never advances the success cursor; the source's health reflects consecutive failures.
 import { sql } from "../db.ts";
-import { countOutcome, emptyLedgerCounts, identityKeyFor, recordMaterial, type LedgerCounts } from "../content/materials.ts";
+import { countOutcome, emptyLedgerCounts, identityKeyFor, recordBlockedUrl, recordMaterial, type LedgerCounts } from "../content/materials.ts";
 import { enqueue, QUEUES } from "../jobs/queue.ts";
 import { queueProcessing } from "../jobs/content.ts";
 import { BudgetExceededError } from "../providers/receipts.ts";
@@ -9,6 +9,7 @@ import { bootKernel } from "../kernel.ts";
 import { allowed, fetchDetail, type DetailNeed } from "./web-list.ts";
 import { unsupportedConfig } from "./config-keys.ts";
 import { sourceKind } from "./kinds.ts";
+import { blockedCandidateUrl, formatFetchError, validateSourceRead } from "./validate-read.ts";
 import { planXShards, readXSearch, shardHandle, shardQuery, SHARDABLE_SQL, tweetToCandidate, type XBacklog, type XRead } from "./x.ts";
 import { FetchError, type Candidate, type SourceRow } from "./types.ts";
 
@@ -124,7 +125,7 @@ export async function collectSource(sourceId: string, opts: { force?: boolean } 
     const unsupported = unsupportedConfig(source.kind, source.config);
     if (unsupported.length) throw new FetchError(`unsupported config: ${unsupported.join(", ")}`);
     if (!kind?.read) throw new FetchError(`no plugin reads sources of kind ${source.kind}`);
-    const got = await kind.read(source, { force: opts.force, firstImport });
+    const got = validateSourceRead(source.kind, await kind.read(source, { force: opts.force, firstImport }));
     let candidates: Candidate[] = got.candidates;
     let nextCursor: Record<string, unknown> = { ...(source.cursor ?? {}) };
     // The reader's cursor entries are written only after the store succeeds; an undefined entry removes it.
@@ -223,7 +224,20 @@ export async function collectSource(sourceId: string, opts: { force?: boolean } 
       }
     }
 
-    const stored = await store(sourceId, candidates, firstImport ? "first-import" : null);
+    // Refuse private, loopback, link-local, metadata or non-http(s) candidate URLs before storing.
+    const safeCandidates: Candidate[] = [];
+    let blockedUrls = 0;
+    for (const c of candidates) {
+      const reason = await blockedCandidateUrl(c.url);
+      if (reason) {
+        blockedUrls += 1;
+        await recordBlockedUrl({ ...c, sourceId, via: "fetch" }, reason);
+      } else {
+        safeCandidates.push(c);
+      }
+    }
+    const stored = await store(sourceId, safeCandidates, firstImport ? "first-import" : null);
+    if (blockedUrls > 0) stored.ledger.failed += blockedUrls;
     ({ created, revised } = stored);
     // The run's four ledger outcomes (created / changed / existing / conflict / failed) go with its detail.
     detail = { ...(detail ?? {}), ledger: stored.ledger };
@@ -239,7 +253,7 @@ export async function collectSource(sourceId: string, opts: { force?: boolean } 
                 detail = ${detail ? sql.json(detail as never) : null} WHERE id = ${run!.id}`;
     return { sourceId, status: "ok", found, created, revised };
   } catch (error) {
-    const message = String(error instanceof Error ? error.message : error).slice(0, 1000);
+    const message = formatFetchError(error);
     const budget = error instanceof BudgetExceededError;
     await sql`
       UPDATE sources SET last_fetch_at = now(),
