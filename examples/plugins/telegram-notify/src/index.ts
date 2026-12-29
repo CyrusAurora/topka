@@ -38,7 +38,10 @@ export default definePlugin({
             body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4000), disable_web_page_preview: true }),
             timeoutMs: 15000,
           });
-          if (!res.ok) return "failed";
+          if (!res.ok) {
+            ctx.logger.warn("telegram-notify: Bot API returned non-ok status", { status: res.status });
+            return "failed";
+          }
           let body: { ok?: boolean } | null = null;
           try {
             const raw = typeof res.text === "function" ? res.text() : "";
@@ -54,8 +57,11 @@ export default definePlugin({
             sends.push({ at: now, hash });
             return "sent";
           }
+          ctx.logger.warn("telegram-notify: Bot API reported ok=false");
           return "failed";
-        } catch {
+        } catch (error) {
+          const msg = (error instanceof Error ? error.message : String(error)).replaceAll(token, "[REDACTED]");
+          ctx.logger.warn("telegram-notify: request failed", { error: msg });
           return "failed";
         }
       },

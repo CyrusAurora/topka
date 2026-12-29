@@ -81,14 +81,19 @@ export async function bootstrap(): Promise<void> {
       await wechatLoginWith();
       return;
     }
-    // H5: a stored token signs in; without one, pages probe via cookie and call
-    // markSignedIn() on success (or show the sign-in panel on 401).
+    // H5: a stored token signs in; without one, probe once via same-origin cookie
+    // so pages know whether the reader is signed in without firing 401s on load.
     const token = await taroTokens.get();
-    set(
-      token
-        ? { kind: "signed_in" }
-        : { kind: "signed_out", enabled: status.enabled, registrationOpen: status.registrationOpen },
-    );
+    if (token) {
+      set({ kind: "signed_in" });
+      return;
+    }
+    try {
+      await api.me();
+      set({ kind: "signed_in" });
+    } catch {
+      set({ kind: "signed_out", enabled: status.enabled, registrationOpen: status.registrationOpen });
+    }
   } catch (e) {
     if (e instanceof ApiError) set({ kind: "error", detail: e.detail });
     else set({ kind: "error", detail: "登录暂时不可用，请稍后再试。" });

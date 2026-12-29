@@ -1,5 +1,5 @@
 // 往期: the reader's past fixed issues, newest first. Tap a day to read 单期.
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { formatIssueMastheadDate, type IssueSummary } from "@topka/client-core";
@@ -9,7 +9,7 @@ import { projectLabelOf } from "../../components/Masthead";
 import { api } from "../../lib/client";
 import { useLocale, useStrings } from "../../lib/i18n";
 import { goToday } from "../../lib/nav";
-import { errorDetail, markSignedIn, useSession } from "../../lib/session";
+import { errorDetail, markSignedIn, useSession, sessionNow } from "../../lib/session";
 
 interface State {
   phase: "loading" | "ready" | "failed";
@@ -50,8 +50,12 @@ export default function ArchivePage() {
     }
   }, [t]);
 
+  useEffect(() => {
+    if (session.kind === "signed_in") void load();
+  }, [session.kind, load]);
+
   useDidShow(() => {
-    void load();
+    if (sessionNow().kind === "signed_in") void load();
   });
 
   let body: React.ReactNode;
@@ -124,7 +128,7 @@ export default function ArchivePage() {
       <View className="m-head">
         <View className="m-row">
           <Text className="m-title">{t.archive}</Text>
-          {state.issueCount > 0 ? <Text className="a-count">{t.archiveCount(state.issueCount)}</Text> : null}
+          {state.archive.length > 0 ? <Text className="a-count">{t.archiveCount(state.archive.length)}</Text> : null}
         </View>
         {projectLabelOf(state.projectTargets, t.projectsCount) ? (
           <Text className="m-proj arch-label">{projectLabelOf(state.projectTargets, t.projectsCount)}</Text>

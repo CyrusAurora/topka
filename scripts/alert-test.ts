@@ -4,8 +4,10 @@
 // Exit code 0 when an outlet took it, 1 when one refused it, 2 when no outlet is configured.
 import { closeDb, sql } from "@topka/backend/db";
 import { sendAlert } from "@topka/backend/notify/alert";
+import { loadPlugins } from "@topka/backend/plugins";
 import { beijingStamp } from "@topka/backend/notify/feishu";
 
+await loadPlugins({ process: "script" });
 const now = Date.now();
 const result = await sendAlert("🧪 告警通道测试", [
   `这是一条测试消息（${beijingStamp(now)}），收到说明告警能送到这里。`,
@@ -16,7 +18,7 @@ await closeDb();
 const lines: Record<typeof result, string> = {
   sent: "sent: an outlet accepted the test message",
   skipped: "skipped: the same text or the hourly limit held it back (ALERT_WEBHOOK_DEDUPE_MINUTES / ALERT_WEBHOOK_MAX_PER_HOUR)",
-  disabled: "disabled: set ALERT_WEBHOOK_URL (or FEISHU_INTERNAL_ENABLED=true with the Feishu app) and restart",
+  disabled: "disabled: set ALERT_WEBHOOK_URL, FEISHU_INTERNAL_ENABLED=true, or a notification plugin (TOPKA_PLUGINS / installed plugin) and restart",
   failed: `failed: ${state?.value.lastError?.error ?? "see the log line above"}`,
 };
 console.log(lines[result]);

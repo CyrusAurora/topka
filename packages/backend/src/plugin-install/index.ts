@@ -43,6 +43,10 @@ export interface InstallPlan {
   manifest: PluginManifest;
   /** sha256 of the plugin's package.json as inspected, re-checked after install. */
   packageJsonSha256: string;
+  /** npm only: sha256 of the inspected tarball stored in .plans/<id>.tgz and installed directly. */
+  tarballSha256?: string;
+  /** npm only: integrity hash reported by npm pack (e.g. sha512-...). */
+  integrity?: string;
   dependencies: string[];
   lifecycleScripts: string[];
   replaces: string | null;
@@ -75,6 +79,7 @@ function toolEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
     ...env,
     GIT_TERMINAL_PROMPT: "0",
     GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_ASKPASS: "true",
     npm_config_ignore_scripts: "true",
     npm_config_audit: "false",
@@ -129,7 +134,34 @@ export function parseSpec(raw: unknown): Parsed {
   return { type: "npm", name, version };
 }
 
-const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+const sha256 = (s: string | Buffer) => createHash("sha256").update(s).digest("hex");
+
+function gitBaseOpts(): string[] {
+  return [
+    "-c", "core.hooksPath=/dev/null",
+    "-c", "core.symlinks=false",
+    "-c", "protocol.file.allow=never",
+    "-c", "protocol.ext.allow=never",
+    "-c", "protocol.ssh.allow=never",
+    ...(config.allowPrivateNetworkFetch ? [] : ["-c", "protocol.http.allow=never"]),
+    "-c", "http.followRedirects=false",
+  ];
+}
+
+async function readSafePackageJson(dir: string): Promise<string> {
+  const dirReal = await realpath(dir);
+  const pkgPath = join(dir, "package.json");
+  let stat;
+  try {
+    stat = await lstat(pkgPath);
+  } catch {
+    throw new PluginInstallError("The plugin has no package.json at its root.");
+  }
+  if (stat.isSymbolicLink()) throw new PluginInstallError("The plugin package.json must not be a symlink.");
+  const pkgReal = await realpath(pkgPath);
+  if (!pkgReal.startsWith(dirReal + sep)) throw new PluginInstallError("The plugin package.json escapes its root.");
+  return readFile(pkgReal, "utf8");
+}
 
 async function registryUrl(cwd: string): Promise<string> {
   const fromEnv = process.env.TOPKA_PLUGIN_REGISTRY?.trim();
@@ -142,6 +174,9 @@ interface Inspected {
   source: PluginSource;
   pkgText: string;
   pkg: Record<string, unknown>;
+  tarballPath?: string;
+  tarballSha256?: string;
+  integrity?: string;
 }
 
 async function inspectNpm(p: Extract<Parsed, { type: "npm" }>, spec: string, work: string): Promise<Inspected> {
@@ -150,34 +185,33 @@ async function inspectNpm(p: Extract<Parsed, { type: "npm" }>, spec: string, wor
   const target = p.name + (p.version ? "@" + p.version : "");
   // npm pack downloads the tarball and checks its integrity; --ignore-scripts keeps prepare from running.
   const out = await run("npm", ["pack", target, "--ignore-scripts", "--json", "--pack-destination", work, "--registry", registry], work);
-  const packed = JSON.parse(out) as Array<{ filename: string; version: string }>;
+  const packed = JSON.parse(out) as Array<{ filename: string; version: string; integrity?: string }>;
   const file = packed[0]?.filename;
   if (!file || !/^[\w.@+-]+\.tgz$/.test(file)) throw new PluginInstallError("npm pack did not produce a tarball.", 502);
-  await run("tar", ["-xzf", join(work, file), "--no-same-owner", "--no-same-permissions", "-C", work, "package/package.json"], work);
-  const workReal = await realpath(work);
+  const tarballPath = join(work, file);
+  const tarballSha256 = sha256(await readFile(tarballPath));
+  await run("tar", ["-xzf", tarballPath, "--no-same-owner", "--no-same-permissions", "-C", work, "package/package.json"], work);
   const pkgDirStat = await lstat(join(work, "package"));
-  const pkgFileStat = await lstat(join(work, "package", "package.json"));
-  if (pkgDirStat.isSymbolicLink() || pkgFileStat.isSymbolicLink()) throw new PluginInstallError("The package archive contains a symlink for package.json.");
-  const pkgReal = await realpath(join(work, "package", "package.json"));
-  if (!pkgReal.startsWith(workReal + sep)) throw new PluginInstallError("The package archive path escapes its root.");
-  const pkgText = await readFile(pkgReal, "utf8");
+  if (pkgDirStat.isSymbolicLink()) throw new PluginInstallError("The package archive contains a symlink for package/.");
+  const pkgText = await readSafePackageJson(join(work, "package"));
   return {
     source: { type: "npm", spec, location: registry, resolved: packed[0]!.version },
     pkgText,
     pkg: JSON.parse(pkgText) as Record<string, unknown>,
+    tarballPath,
+    tarballSha256,
+    ...(typeof packed[0]?.integrity === "string" ? { integrity: packed[0].integrity } : {}),
   };
 }
 
 async function inspectGit(p: Extract<Parsed, { type: "git" }>, spec: string, work: string): Promise<Inspected> {
   await assertPublicUrl(p.url, config.allowPrivateNetworkFetch);
   const repo = join(work, "repo");
-  const gitOpts = ["-c", "core.hooksPath=/dev/null", "-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never"];
+  const gitOpts = gitBaseOpts();
   await run("git", [...gitOpts, "clone", "--quiet", "--no-recurse-submodules", ...(p.ref && !/^[0-9a-f]{40}$/i.test(p.ref) ? ["--branch", p.ref] : []), "--", p.url, repo], work);
   if (p.ref && /^[0-9a-f]{40}$/i.test(p.ref)) await run("git", [...gitOpts, "checkout", "--detach", "--quiet", p.ref, "--"], repo);
   const commit = (await run("git", ["rev-parse", "HEAD"], repo)).trim();
-  const pkgText = await readFile(join(repo, "package.json"), "utf8").catch(() => {
-    throw new PluginInstallError("The git repository has no package.json at its root.");
-  });
+  const pkgText = await readSafePackageJson(repo);
   return {
     source: { type: "git", spec, location: p.url, resolved: commit, ...(p.ref ? { ref: p.ref } : {}) },
     pkgText,
@@ -240,14 +274,23 @@ export async function planInstall(spec: unknown): Promise<InstallPlan> {
       source: got.source,
       manifest: got.manifest,
       packageJsonSha256: sha256(got.pkgText),
+      ...(got.tarballSha256 ? { tarballSha256: got.tarballSha256 } : {}),
+      ...(got.integrity ? { integrity: got.integrity } : {}),
       dependencies: deps,
       lifecycleScripts,
       replaces: existing ? existing.version : null,
     };
     await mkdir(plansDir(), { recursive: true });
     for (const f of await readdir(plansDir())) {
+      if (!f.endsWith(".json")) continue;
       const old = JSON.parse(await readFile(join(plansDir(), f), "utf8").catch(() => "{}")) as { expiresAt?: string };
-      if (!old.expiresAt || Date.parse(old.expiresAt) < now) await rm(join(plansDir(), f), { force: true });
+      if (!old.expiresAt || Date.parse(old.expiresAt) < now) {
+        await rm(join(plansDir(), f), { force: true });
+        await rm(join(plansDir(), f.replace(/\.json$/, ".tgz")), { force: true });
+      }
+    }
+    if (got.tarballPath) {
+      await cp(got.tarballPath, join(plansDir(), plan.id + ".tgz"));
     }
     await writeFile(join(plansDir(), plan.id + ".json"), JSON.stringify(plan), { mode: 0o600 });
     return plan;
@@ -276,10 +319,14 @@ async function ensureRootPackage(): Promise<void> {
 export async function confirmInstall(planId: unknown): Promise<InstalledPlugin> {
   if (typeof planId !== "string" || !/^[0-9a-f]{32}$/.test(planId)) throw new PluginInstallError("Unknown install plan. Inspect the plugin again.");
   const file = join(plansDir(), planId + ".json");
+  const tgzFile = join(plansDir(), planId + ".tgz");
   const plan = JSON.parse(await readFile(file, "utf8").catch(() => "null")) as InstallPlan | null;
   if (!plan) throw new PluginInstallError("Unknown or already used install plan. Inspect the plugin again.", 404);
   await rm(file, { force: true }); // single use
-  if (Date.parse(plan.expiresAt) < Date.now()) throw new PluginInstallError("The install plan expired. Inspect the plugin again.", 410);
+  if (Date.parse(plan.expiresAt) < Date.now()) {
+    await rm(tgzFile, { force: true });
+    throw new PluginInstallError("The install plan expired. Inspect the plugin again.", 410);
+  }
 
   await ensureRootPackage();
   const name = plan.manifest.name;
@@ -287,34 +334,71 @@ export async function confirmInstall(planId: unknown): Promise<InstalledPlugin> 
   try {
     let stagedDir: string;
     if (plan.source.type === "npm") {
+      if (!plan.tarballSha256 || !existsSync(tgzFile)) {
+        throw new PluginInstallError("The inspected package archive is missing. Inspect the plugin again.", 409);
+      }
+      const tgzBytes = await readFile(tgzFile);
+      if (sha256(tgzBytes) !== plan.tarballSha256) {
+        throw new PluginInstallError("The inspected package archive changed before install. Inspect the plugin again.", 409);
+      }
       await assertPublicUrl(plan.source.location, config.allowPrivateNetworkFetch);
-      await writeFile(join(staging, "package.json"), JSON.stringify({ name: "topka-plugin-staging", private: true, version: "0.0.0" }));
-      await run("npm", ["install", name + "@" + plan.source.resolved, "--ignore-scripts", "--omit=dev", "--install-strategy=nested", "--no-audit", "--no-fund", "--registry", plan.source.location], staging);
-      stagedDir = join(staging, "node_modules", name);
+      // Extract the verified tarball directly so the exact inspected bytes are installed, then install
+      // any non-SDK dependencies (stripping @topka/plugin-sdk so local file: or unpublished refs work;
+      // the bundled SDK is resolved through the plugins directory link).
+      await run("tar", ["-xzf", tgzFile, "--no-same-owner", "--no-same-permissions", "-C", staging], staging);
+      stagedDir = join(staging, "package");
+      const pkgTextRaw = await readSafePackageJson(stagedDir);
+      if (sha256(pkgTextRaw) !== plan.packageJsonSha256) throw new PluginInstallError("The plugin changed since it was inspected. Inspect it again.", 409);
+      const parsedPkg = JSON.parse(pkgTextRaw) as { dependencies?: Record<string, string>; optionalDependencies?: Record<string, string> };
+      const hadSdk = Boolean(parsedPkg.dependencies?.["@topka/plugin-sdk"] || parsedPkg.optionalDependencies?.["@topka/plugin-sdk"]);
+      const otherDeps = Object.keys({ ...parsedPkg.dependencies, ...parsedPkg.optionalDependencies }).filter((d) => d !== "@topka/plugin-sdk");
+      if (otherDeps.length) {
+        if (hadSdk) {
+          const stripped = structuredClone(parsedPkg);
+          delete stripped.dependencies?.["@topka/plugin-sdk"];
+          delete stripped.optionalDependencies?.["@topka/plugin-sdk"];
+          await writeFile(join(stagedDir, "package.json"), JSON.stringify(stripped, null, 2) + "\n");
+        }
+        try {
+          await run("npm", ["install", "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund", "--registry", plan.source.location], stagedDir);
+        } finally {
+          if (hadSdk) await writeFile(join(stagedDir, "package.json"), pkgTextRaw);
+        }
+      }
     } else {
       const repo = join(staging, "repo");
-      const gitOpts = ["-c", "core.hooksPath=/dev/null", "-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never"];
+      const gitOpts = gitBaseOpts();
       await assertPublicUrl(plan.source.location, config.allowPrivateNetworkFetch);
       await run("git", [...gitOpts, "clone", "--quiet", "--no-recurse-submodules", "--", plan.source.location, repo], staging);
       await run("git", [...gitOpts, "checkout", "--detach", "--quiet", plan.source.resolved, "--"], repo);
       const head = (await run("git", ["rev-parse", "HEAD"], repo)).trim();
       if (head !== plan.source.resolved) throw new PluginInstallError("The git checkout is not the inspected commit.");
       await rm(join(repo, ".git"), { recursive: true, force: true });
-      const pkg = JSON.parse(await readFile(join(repo, "package.json"), "utf8")) as { dependencies?: object };
-      if (pkg.dependencies && Object.keys(pkg.dependencies).length) {
+      const pkgTextRaw = await readSafePackageJson(repo);
+      if (sha256(pkgTextRaw) !== plan.packageJsonSha256) throw new PluginInstallError("The plugin changed since it was inspected. Inspect it again.", 409);
+      const pkg = JSON.parse(pkgTextRaw) as { dependencies?: Record<string, string>; optionalDependencies?: Record<string, string> };
+      const hadSdk = Boolean(pkg.dependencies?.["@topka/plugin-sdk"] || pkg.optionalDependencies?.["@topka/plugin-sdk"]);
+      const otherDeps = Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies }).filter((d) => d !== "@topka/plugin-sdk");
+      if (otherDeps.length) {
         const registry = await registryUrl(repo);
         await assertPublicUrl(registry, config.allowPrivateNetworkFetch);
-        await run("npm", ["install", "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund", "--registry", registry], repo);
+        if (hadSdk) {
+          const stripped = structuredClone(pkg);
+          delete stripped.dependencies?.["@topka/plugin-sdk"];
+          delete stripped.optionalDependencies?.["@topka/plugin-sdk"];
+          await writeFile(join(repo, "package.json"), JSON.stringify(stripped, null, 2) + "\n");
+        }
+        try {
+          await run("npm", ["install", "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund", "--registry", registry], repo);
+        } finally {
+          if (hadSdk) await writeFile(join(repo, "package.json"), pkgTextRaw);
+        }
       }
       stagedDir = repo;
     }
 
     const stagedReal = await realpath(stagedDir);
-    const pkgPath = join(stagedDir, "package.json");
-    if ((await lstat(pkgPath)).isSymbolicLink() || !(await realpath(pkgPath)).startsWith(stagedReal + sep)) {
-      throw new PluginInstallError("The plugin package.json escapes the plugin directory.");
-    }
-    const pkgText = await readFile(pkgPath, "utf8");
+    const pkgText = await readSafePackageJson(stagedDir);
     if (sha256(pkgText) !== plan.packageJsonSha256) throw new PluginInstallError("The plugin changed since it was inspected. Inspect it again.", 409);
     const check = checkManifest(JSON.parse(pkgText), topkaVersion());
     if (!check.ok) throw new PluginInstallError("Not a usable plugin: " + check.problems.join("; "));
@@ -353,6 +437,7 @@ export async function confirmInstall(planId: unknown): Promise<InstalledPlugin> 
     await writeState(state.sort((a, b) => a.name.localeCompare(b.name)));
     return entry;
   } finally {
+    await rm(tgzFile, { force: true });
     await rm(staging, { recursive: true, force: true });
   }
 }

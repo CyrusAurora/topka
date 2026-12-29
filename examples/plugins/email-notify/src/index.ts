@@ -285,7 +285,7 @@ export default definePlugin({
       async send({ text, now }) {
         const cfg = config ?? {};
         const host = cfg.host ?? process.env.ALERT_EMAIL_SMTP_HOST;
-        const envSecurity = process.env.ALERT_EMAIL_SMTP_SECURITY as SmtpSecurity | undefined;
+        const envSecurity = (process.env.ALERT_EMAIL_SMTP_SECURITY?.trim() || undefined) as SmtpSecurity | undefined;
         const security: SmtpSecurity = cfg.security ?? envSecurity ?? ((cfg.port ?? Number(process.env.ALERT_EMAIL_SMTP_PORT)) === 465 ? "tls" : "starttls");
         const port = cfg.port ?? (Number(process.env.ALERT_EMAIL_SMTP_PORT) || (security === "tls" ? 465 : 587));
         const username = process.env.ALERT_EMAIL_SMTP_USER || undefined;
@@ -303,13 +303,20 @@ export default definePlugin({
         if (sends.length >= maxPerHour) return "limited";
 
         const message = buildMessage(from, to, text, now);
-        if (!message) return "failed";
+        if (!message) {
+          ctx.logger.warn("email-notify: refused message with invalid header or address");
+          return "failed";
+        }
         try {
           const ok = await sendSmtp({ host, port, security, username, password, from, to, message });
-          if (!ok) return "failed";
+          if (!ok) {
+            ctx.logger.warn("email-notify: SMTP delivery failed", { host, port, security });
+            return "failed";
+          }
           sends.push({ at: now, hash });
           return "sent";
-        } catch {
+        } catch (error) {
+          ctx.logger.warn("email-notify: SMTP error", { host, port, security, error: error instanceof Error ? error.message : String(error) });
           return "failed";
         }
       },

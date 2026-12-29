@@ -1,7 +1,7 @@
 // 今日: today's fixed issue (at most 3 items, fixed at 08:00 in the reader's zone).
 // Masthead + hairline-separated items; tapping a row expands it and marks it read.
 // Signed-out readers get the inline editorial sign-in panel instead.
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { toIssueView, type IssueView } from "@topka/client-core";
@@ -12,7 +12,7 @@ import NavBar from "../../components/NavBar";
 import { api, isWeapp } from "../../lib/client";
 import { loadLocaleFromMe, useStrings } from "../../lib/i18n";
 import { goArchive, goChat } from "../../lib/nav";
-import { errorDetail, markSignedIn, useSession } from "../../lib/session";
+import { errorDetail, markSignedIn, useSession, sessionNow } from "../../lib/session";
 
 type Phase = "loading" | "ready" | "failed";
 interface State {
@@ -60,8 +60,12 @@ export default function TodayPage() {
     }
   }, [t]);
 
+  useEffect(() => {
+    if (session.kind === "signed_in") void load();
+  }, [session.kind, load]);
+
   useDidShow(() => {
-    void load();
+    if (sessionNow().kind === "signed_in") void load();
   });
 
   const signedIn = session.kind === "signed_in";

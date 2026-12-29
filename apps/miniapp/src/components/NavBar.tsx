@@ -15,7 +15,7 @@ interface NavMetrics {
   totalHeight: number;
 }
 
-function navMetrics(): NavMetrics {
+export function navMetrics(): NavMetrics {
   let statusBarHeight = 0;
   let contentHeight = 48;
   let padRight = 0;

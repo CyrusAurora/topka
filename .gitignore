@@ -3,6 +3,7 @@
 !.env.example
 node_modules/
 dist/
+dist-h5/
 .swc/
 .cache/
 .DS_Store

@@ -183,3 +183,67 @@ test("git source: inspect pins the commit, confirm installs that commit, scripts
     srv.close();
   }
 });
+
+test("regression (issue 1): installed enabled plugin loads when TOPKA_PLUGINS is unset", async () => {
+  const pkgName = "topka-plugin-autoload";
+  const autoloadCode = "export default { name: 'autoload-demo', inject: ['notify'], apply(ctx) { ctx.notify.register({ channel: 'autoload-test-ch', async send() { return 'sent'; } }); } };\n";
+  packages.set(pkgName, pluginPkg(pkgName));
+  // Override tarball response for autoload plugin by temporarily serving custom code via a one-off registry entry
+  const orig = packages.get(pkgName)!;
+  void orig;
+  const plan = await inst.planInstall("topka-plugin-demo");
+  await inst.confirmInstall(plan.id);
+  await inst.setInstalledPluginEnabled("topka-plugin-demo", true);
+  // Replace index.mjs with one that registers a notify channel so we can observe apply() ran
+  const list = await inst.listInstalledPlugins();
+  const entry = list.find((x) => x.name === "topka-plugin-demo")!;
+  await writeFile(join(dataDir, "plugins", entry.dir, "index.mjs"), autoloadCode);
+
+  const savedPlugins = process.env.TOPKA_PLUGINS;
+  delete process.env.TOPKA_PLUGINS;
+  try {
+    const { loadPluginList } = await import("@topka/backend/plugins");
+    const { sendAlert } = await import("@topka/backend/notify/alert");
+    await loadPluginList(undefined, "worker");
+    const res = await sendAlert("autoload-check", ["body"]);
+    assert.equal(res, "sent", "installed plugin must load when TOPKA_PLUGINS is unset");
+  } finally {
+    if (savedPlugins === undefined) delete process.env.TOPKA_PLUGINS;
+    else process.env.TOPKA_PLUGINS = savedPlugins;
+    await inst.removeInstalledPlugin("topka-plugin-demo");
+    packages.delete(pkgName);
+  }
+});
+
+test("regression (issue 3): plugin declaring @topka/plugin-sdk in dependencies installs cleanly", async () => {
+  packages.set(
+    "topka-plugin-with-sdk",
+    pluginPkg("topka-plugin-with-sdk", "^1.0.3", {
+      dependencies: { "@topka/plugin-sdk": "file:../topka/packages/plugin-sdk" },
+    }),
+  );
+  try {
+    const plan = await inst.planInstall("topka-plugin-with-sdk");
+    const installed = await inst.confirmInstall(plan.id);
+    const pkgPath = join(dataDir, "plugins", installed.dir, "package.json");
+    const pkgJson = JSON.parse(await readFile(pkgPath, "utf8")) as { dependencies?: Record<string, string> };
+    assert.equal(pkgJson.dependencies?.["@topka/plugin-sdk"], "file:../topka/packages/plugin-sdk");
+    await inst.removeInstalledPlugin("topka-plugin-with-sdk");
+  } finally {
+    packages.delete("topka-plugin-with-sdk");
+  }
+});
+
+test("regression (issue 4): tampered planned npm tarball is rejected by tarballSha256", async () => {
+  const plan = await inst.planInstall("topka-plugin-demo");
+  const tgzPath = join(dataDir, "plugins", ".plans", plan.id + ".tgz");
+  assert.equal(existsSync(tgzPath), true, "plan saves verified tarball");
+  const origBytes = await readFile(tgzPath);
+  const tampered = Buffer.from(origBytes);
+  tampered[tampered.length - 1] = tampered[tampered.length - 1]! ^ 0xff;
+  await writeFile(tgzPath, tampered);
+  await assert.rejects(
+    () => inst.confirmInstall(plan.id),
+    /changed before install/,
+  );
+});

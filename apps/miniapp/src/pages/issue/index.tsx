@@ -1,6 +1,6 @@
 // 单期: one past issue by date (往期 → 单期). The same masthead and expandable
 // items as 今日, with a footer naming the day and a way back to today.
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import { useDidShow, useRouter } from "@tarojs/taro";
 import { ApiError, toIssueView, type IssueView } from "@topka/client-core";
@@ -11,7 +11,7 @@ import NavBar from "../../components/NavBar";
 import { api } from "../../lib/client";
 import { monthDayLabel, useLocale, useStrings } from "../../lib/i18n";
 import { goToday } from "../../lib/nav";
-import { errorDetail, markSignedIn, useSession } from "../../lib/session";
+import { errorDetail, markSignedIn, useSession, sessionNow } from "../../lib/session";
 
 type Phase = "loading" | "ready" | "failed" | "not-found";
 interface State {
@@ -61,8 +61,12 @@ export default function IssuePage() {
     }
   }, [date, t]);
 
+  useEffect(() => {
+    if (session.kind === "signed_in") void load();
+  }, [session.kind, load]);
+
   useDidShow(() => {
-    void load();
+    if (sessionNow().kind === "signed_in") void load();
   });
 
   const view = state.view;

@@ -674,7 +674,11 @@ body {
   padding-bottom: calc(176px + env(safe-area-inset-bottom));
 }
 .projbar {
-  padding: 8px 32px 0;
+  position: sticky;
+  top: 48px;
+  z-index: 40;
+  background: var(--paper);
+  padding: 8px 32px 12px;
   display: flex;
 }
 .projbtn {
@@ -747,7 +751,8 @@ body {
 .kv {
   margin-top: 24px;
   display: grid;
-  grid-template-columns: 128px 1fr;
+  grid-template-columns: 184px 1fr;
+  column-gap: 16px;
   row-gap: 18px;
   font-size: 27px;
   line-height: 1.55;

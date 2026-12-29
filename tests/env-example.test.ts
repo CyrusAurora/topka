@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 const root = join(import.meta.dirname, "..");
 /** Process plumbing, not configuration. */
-const NOT_CONFIG = new Set(["PATH", "HOME", "TMPDIR", "CI"]);
+const NOT_CONFIG = new Set(["PATH", "HOME", "TMPDIR", "CI", "TARO_ENV"]);
 
 function sources(dir: string): string[] {
   return readdirSync(join(root, dir), { recursive: true, encoding: "utf8" })

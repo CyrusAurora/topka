@@ -293,3 +293,42 @@ test("email-notify refuses angle brackets in envelope addresses", async () => {
   assert.equal(okFrom, false);
   assert.equal(okTo, false);
 });
+
+test("regression (issue 10): email-notify treats empty ALERT_EMAIL_SMTP_SECURITY as unset", async () => {
+  const { default: emailPlugin } = await import("../examples/plugins/email-notify/src/index.ts");
+  const saved = {
+    host: process.env.ALERT_EMAIL_SMTP_HOST,
+    port: process.env.ALERT_EMAIL_SMTP_PORT,
+    from: process.env.ALERT_EMAIL_FROM,
+    to: process.env.ALERT_EMAIL_TO,
+    sec: process.env.ALERT_EMAIL_SMTP_SECURITY,
+  };
+  process.env.ALERT_EMAIL_SMTP_HOST = "127.0.0.1";
+  process.env.ALERT_EMAIL_SMTP_PORT = "1";
+  process.env.ALERT_EMAIL_FROM = "a@example.com";
+  process.env.ALERT_EMAIL_TO = "b@example.com";
+  process.env.ALERT_EMAIL_SMTP_SECURITY = "";
+  let warned = false;
+  const registered: Array<{ channel: string; send: (m: { text: string; now: number }) => Promise<string> }> = [];
+  try {
+    emailPlugin.apply({
+      logger: { info() {}, warn() { warned = true; }, error() {} },
+      notify: { register(ch: unknown) { registered.push(ch as (typeof registered)[number]); } },
+    } as never, {});
+    assert.equal(registered.length, 1);
+    const out = await registered[0]!.send({ text: "hello", now: Date.now() });
+    assert.equal(out, "failed");
+    assert.equal(warned, true, "failed send should log a warning");
+  } finally {
+    for (const [k, v] of Object.entries({
+      ALERT_EMAIL_SMTP_HOST: saved.host,
+      ALERT_EMAIL_SMTP_PORT: saved.port,
+      ALERT_EMAIL_FROM: saved.from,
+      ALERT_EMAIL_TO: saved.to,
+      ALERT_EMAIL_SMTP_SECURITY: saved.sec,
+    })) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});

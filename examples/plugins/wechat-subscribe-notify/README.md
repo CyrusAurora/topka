@@ -1,6 +1,6 @@
 # WeChat subscribe-message plugin
 
-Sends the mini-program's morning reminder ("明早提醒我") as a WeChat subscribe message.
+Sends the mini-program's morning reminder ("提醒我") as a WeChat subscribe message.
 
 A reader who accepts the subscription in the mini-program leaves one grant. Each morning at 08:10
 Asia/Taipei, after the day's issue is fixed at 08:00, the worker uses one grant per reader whose

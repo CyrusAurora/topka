@@ -283,6 +283,7 @@ Installing is a two-step inspect-then-confirm flow, so what runs is exactly what
 ```bash
 npm run plugin -- inspect <npm name[@version] | git+https://...[#ref]>
 npm run plugin -- install <plan id>
+npm run plugin -- index
 npm run plugin -- list
 npm run plugin -- enable <name>
 npm run plugin -- disable <name>
@@ -301,7 +302,9 @@ A git plugin is pinned to the inspected commit and its URL must be `https`. Plug
 in-process code, so install only plugins you trust. Installed plugins load at startup of the api and
 the worker, so restart both after installing, enabling, disabling or removing one; one that fails to
 load is skipped and logged. `@topka/plugin-sdk` is not published to npm; installed plugins resolve
-the copy bundled with Topka through a link in the plugins directory.
+the copy bundled with Topka through a link in the plugins directory. Plugins packaged for the
+installer should declare `@topka/plugin-sdk` in `peerDependencies` (if it appears in
+`dependencies`, the installer strips it during dependency resolution and links the bundled copy).
 
 ## Notification plugins: email and Telegram
 

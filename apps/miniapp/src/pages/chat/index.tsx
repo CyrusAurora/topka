@@ -3,16 +3,16 @@
 // proposal card — nothing changes until the reader taps 确认. The 我的项目 pill
 // opens a bottom sheet of tracked projects: tap one to edit it via the input,
 // or 删除 to get a delete card in the thread.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { Input, ScrollView, Text, View } from "@tarojs/components";
 import Taro, { useDidShow, useRouter } from "@tarojs/taro";
 import type { ChatMessage, Project, ProposalCard } from "@topka/client-core";
 import LoginPanel from "../../components/LoginPanel";
-import NavBar from "../../components/NavBar";
+import NavBar, { navMetrics } from "../../components/NavBar";
 import { api } from "../../lib/client";
 import { monthDayLabel, useLocale, useStrings, type Strings } from "../../lib/i18n";
 import { goToday } from "../../lib/nav";
-import { errorDetail, markSignedIn, signOut, useSession } from "../../lib/session";
+import { errorDetail, markSignedIn, signOut, useSession, sessionNow } from "../../lib/session";
 
 interface UiMessage extends ChatMessage {
   pending?: boolean;
@@ -213,8 +213,14 @@ export default function ChatPage() {
     }
   }, [t]);
 
+  const navHeight = useMemo(() => navMetrics().totalHeight, []);
+
+  useEffect(() => {
+    if (session.kind === "signed_in") void load();
+  }, [session.kind, load]);
+
   useDidShow(() => {
-    void load();
+    if (sessionNow().kind === "signed_in") void load();
   });
 
   const send = async (textOverride?: string) => {
@@ -319,7 +325,7 @@ export default function ChatPage() {
     <View className="m-page chat-page">
       <NavBar mode="tabs" active="chat" />
 
-      <View className="projbar">
+      <View className="projbar" style={{ top: navHeight }}>
         <Text className="projbtn" onClick={() => setShowProjects(true)}>
           {t.projectsButton(projects.length)}
         </Text>

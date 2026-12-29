@@ -119,3 +119,31 @@ test("disabled unless WECHAT_MP_APPID and WECHAT_MP_SECRET are set; invite-only 
   }
   void sql;
 });
+
+test("regression (issue 7): logout clears cookie session server-side and returns expired Set-Cookie", async () => {
+  codes.set("code-cookie-out", "openid-cookie-out");
+  const created = await post("/api/auth/wechat-mp", { code: "code-cookie-out", createAccount: true });
+  assert.equal(created.statusCode, 200, created.body);
+  const token = created.json().token as string;
+  const before = await app.inject({
+    method: "GET",
+    url: "/api/auth/me",
+    headers: { cookie: `topka_session=${token}` },
+  });
+  assert.equal(before.statusCode, 200);
+  const out = await app.inject({
+    method: "POST",
+    url: "/api/auth/wechat-mp/logout",
+    headers: { cookie: `topka_session=${token}` },
+  });
+  assert.equal(out.statusCode, 200);
+  const setCookie = String(out.headers["set-cookie"] ?? "");
+  assert.match(setCookie, /topka_session=;/);
+  assert.match(setCookie, /Max-Age=0/);
+  const after = await app.inject({
+    method: "GET",
+    url: "/api/auth/me",
+    headers: { cookie: `topka_session=${token}` },
+  });
+  assert.equal(after.statusCode, 401);
+});

@@ -1,6 +1,6 @@
 // WeChat mini-program login and reminders. See packages/backend/src/accounts/wechat-mp.ts.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { parseCookies } from "@topka/backend/admin/auth";
+import { cookie, parseCookies } from "@topka/backend/admin/auth";
 import { resolveSession, destroySession, SESSION_COOKIE, type SessionUser } from "@topka/backend/accounts/session";
 import {
   createBindCode, loginWithWechatCode, pendingReminderGrants, recordReminderGrants, wechatBindingOf, wechatMpConfig, WechatLoginError,
@@ -49,10 +49,17 @@ export function registerWechatMp(app: FastifyInstance) {
     }
   });
 
-  // Sign out of the mini-program: the bearer session is deleted.
+  // Sign out of the mini-program (bearer) and same-origin H5 (cookie): both sessions are deleted.
   app.post("/api/auth/wechat-mp/logout", async (req, reply) => {
     reply.header("Cache-Control", "no-store");
-    await destroySession(bearerOf(req));
+    const bearer = bearerOf(req);
+    const cookieToken = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+    if (bearer) await destroySession(bearer);
+    if (cookieToken && cookieToken !== bearer) await destroySession(cookieToken);
+    if (cookieToken) {
+      const secure = req.protocol === "https" || String(req.headers["x-forwarded-proto"] ?? "").split(",")[0]?.trim() === "https";
+      reply.header("Set-Cookie", cookie(SESSION_COOKIE, "", 0, secure));
+    }
     return { ok: true };
   });
 

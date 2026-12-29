@@ -81,9 +81,9 @@ dependency.
 
 <!-- doc-test: skip needs a network install and your own domain; run it locally -->
 ```bash
-cd apps/miniapp && npm install
+npm --prefix apps/miniapp install
 TOPKA_API_BASE=https://your-domain npm run miniapp:build:weapp
-npm run miniapp:build:h5   # optional: same-origin H5 demo build, no TOPKA_API_BASE needed
+npm run miniapp:build:h5   # optional: H5 build outputs to apps/miniapp/dist-h5/
 ```
 
 `TOPKA_API_BASE` is baked in at build time (Taro `defineConstants`); empty

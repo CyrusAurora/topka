@@ -15,7 +15,7 @@ export default defineConfig(async (merge) => {
       375: 2 / 1,
     },
     sourceRoot: "src",
-    outputRoot: "dist",
+    outputRoot: process.env.TARO_ENV === "h5" ? "dist-h5" : "dist",
     framework: "react",
     compiler: "vite" as const,
     plugins: ["@tarojs/plugin-framework-react"],

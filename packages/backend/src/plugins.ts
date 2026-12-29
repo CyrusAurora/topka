@@ -94,13 +94,14 @@ export function loadPlugins(options: { process?: PluginProcess } = {}): Promise<
 export async function loadPluginList(list: string | undefined, processName: PluginProcess): Promise<void> {
   await bootKernel();
   const raw = list?.trim();
-  if (!raw) return;
-  for (const entry of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
-    try {
-      await loadEntry(entry, processName, pluginConfig());
-    } catch (error) {
-      log({ level: "error", msg: "plugin failed to load", plugin: entry, error: (error as Error).message });
-      throw error;
+  if (raw) {
+    for (const entry of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
+      try {
+        await loadEntry(entry, processName, pluginConfig());
+      } catch (error) {
+        log({ level: "error", msg: "plugin failed to load", plugin: entry, error: (error as Error).message });
+        throw error;
+      }
     }
   }
   await loadInstalledPlugins(processName, pluginConfig());
