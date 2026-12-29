@@ -8,6 +8,7 @@ import { registerOg } from "./routes/og.ts";
 import { registerAdminAuth } from "./routes/admin-auth.ts";
 import { registerAdmin } from "./routes/admin.ts";
 import { registerAccounts } from "./routes/accounts.ts";
+import { registerWechatMp } from "./routes/wechat-mp.ts";
 import { registerProjects } from "./routes/projects.ts";
 import { registerDiscovery } from "./routes/discovery.ts";
 import { registerAssistant } from "./routes/assistant.ts";
@@ -74,6 +75,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerAdminAuth(app);
   registerAdmin(app);
   registerAccounts(app);
+  registerWechatMp(app);
   registerProjects(app);
   registerDiscovery(app);
   registerAssistant(app);

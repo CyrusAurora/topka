@@ -1,3 +1,4 @@
+import { readerOf } from "./wechat-mp.ts";
 // The project endpoints (master design 3.4/8.2 step 3, journey J2): the curated pack catalog, project
 // creation, the caller's own project list, a single project and the pack preferences. Everything is
 // behind the session; a project addressed by id answers 404 to anyone but its owner — anonymous or
@@ -63,7 +64,7 @@ function bodyOf(req: FastifyRequest): Record<string, unknown> {
 }
 
 async function sessionOf(req: FastifyRequest) {
-  return resolveSession(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+  return readerOf(req);
 }
 
 async function ownedProject(req: FastifyRequest) {

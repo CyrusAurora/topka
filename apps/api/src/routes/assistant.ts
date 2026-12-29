@@ -1,3 +1,4 @@
+import { readerOf } from "./wechat-mp.ts";
 // The project assistant's HTTP door (web 对话建项目): the same use case other clients reach
 // (assistant/project-assistant.ts) — a session cookie instead of an external identity.
 // A message runs one Socratic intake turn (or, for change/delete, the one-shot assistant); a create card
@@ -38,7 +39,7 @@ interface ChatMessage {
 const metaFields = (meta: TurnMeta | null | undefined) => (meta ? { kind: meta.kind, ...(meta.chips ? { chips: meta.chips } : {}), ...(meta.intake ? { intake: meta.intake } : {}), ...(meta.step ? { step: meta.step } : {}) } : {});
 
 async function sessionOf(req: FastifyRequest) {
-  return resolveSession(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+  return readerOf(req);
 }
 
 // A burst guard per user on top of the daily turn cap: every message may spend a free-model call,

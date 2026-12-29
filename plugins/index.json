@@ -42,6 +42,20 @@
         "type": "path",
         "path": "examples/plugins/changelog-source"
       }
+    },
+    {
+      "name": "topka-plugin-wechat-subscribe-notify",
+      "description": "Sends the mini-program morning reminder as a WeChat subscribe message.",
+      "author": "Topka",
+      "license": "MIT",
+      "categories": [
+        "notify",
+        "wechat"
+      ],
+      "source": {
+        "type": "path",
+        "path": "examples/plugins/wechat-subscribe-notify"
+      }
     }
   ]
 }

@@ -12,6 +12,7 @@ import { checkAlerts, sendDigest } from "@topka/backend/operations/alerts";
 import { autoReleaseUnknownReceipts } from "@topka/backend/admin/runs";
 import { forwardPendingFeedback } from "@topka/backend/operations/feedback";
 import { backupConfigured, runBackup } from "@topka/backend/operations/backup";
+import { sendMorningReminders } from "@topka/backend/accounts/wechat-reminder";
 import { sourceHealthWeekly } from "@topka/backend/operations/reports";
 import { markStalePendingReceipts } from "@topka/backend/providers/receipts";
 
@@ -43,6 +44,9 @@ export const SCHEDULES: Scheduled[] = [
   { name: "ops.alerts", cron: "*/10 * * * *", run: () => checkAlerts() },
   // One message with the follow-ups that do not touch readers (nothing when there are none).
   { name: "ops.digest", cron: "0 9 * * *", missed: "once", run: () => sendDigest() },
+  // Mini-program morning reminder, after the 08:00 issue is fixed. Does nothing unless the
+  // subscribe-message plugin is loaded and WeChat mini-program credentials are set.
+  { name: "wechat.reminders", cron: "10 8 * * *", missed: "once", run: () => sendMorningReminders() },
   // Feedback that did not reach the internal Feishu chat when it was sent (off with FEISHU_INTERNAL_ENABLED).
   { name: "feedback.forward", cron: "*/10 * * * *", run: () => forwardPendingFeedback() },
   ...(backupConfigured() ? [{ name: "ops.backup", cron: "10 4 * * *", missed: "once" as const, run: () => runBackup() }] : []),
