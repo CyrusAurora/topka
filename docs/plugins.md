@@ -141,7 +141,7 @@ source plugin package. To test a source plugin locally end to end (with `DEV_AUT
 <!-- doc-test: skip requires a locally running API and worker with DEV_AUTH_ROLE=admin -->
 ```bash
 # 1. Fetch the admin CSRF token
-CSRF=$(curl -fsS -c /tmp/topka.jar http://127.0.0.1:3001/api/admin/me | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).csrfToken)")
+CSRF=$(curl -fsS -c /tmp/topka.jar http://127.0.0.1:3001/api/admin/me | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).csrf)")
 
 # 2. Create a source of your plugin's kind (required: id, name, kind, config)
 curl -fsS -b /tmp/topka.jar -X POST http://127.0.0.1:3001/api/admin/sources \
