@@ -677,9 +677,22 @@ body {
   position: sticky;
   top: 48px;
   z-index: 40;
+  flex-shrink: 0;
+  align-self: stretch;
   background: var(--paper);
-  padding: 8px 32px 12px;
+  padding: 8px 32px 32px;
   display: flex;
+}
+// Extend the opaque background upwards beneath the fixed nav bar, closing any subpixel seam.
+.projbar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 8px;
+  background: var(--paper);
+  pointer-events: none;
 }
 .projbtn {
   font-size: 26px;

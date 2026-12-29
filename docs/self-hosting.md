@@ -452,7 +452,7 @@ npm run db:migrate
 ```
 
 Each SQL file in `database/migrations/` runs in its own transaction, in name order, with applied
-files tracked in `schema_migrations`; re-running is safe. Migrations are **append-only** (no edits
+files tracked by file name in `schema_migrations`; re-running is safe. Migrations are **append-only** (no edits
 to already-applied files); a migration can inline seed data with `{{seed:<file>.json}}` from
 `database/seeds/`. Under Docker, `docker compose up -d --build` applies pending migrations
 automatically (the `setup` service). **Take a backup before upgrading.**

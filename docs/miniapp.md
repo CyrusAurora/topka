@@ -71,6 +71,17 @@ token from browser storage if present (paste one on the sign-in panel), and also
 sends credentials so a same-origin web session cookie works when the H5 build
 is served from the site origin.
 
+### Upgrading accounts with duplicate WeChat bindings
+
+One account can have only one WeChat mini-program binding. Migration `0071_wechat_mp_unique_user.sql`
+keeps the earliest binding of each account (if two were created at the same time, the one whose
+OpenID sorts first) and moves any other bindings to the `user_identities_archive` table. Archived
+WeChat identities can no longer sign in to that account. Their pending reminders are cancelled and
+saved with the archived binding; the upgrade prints a warning with the number of archived bindings.
+Accounts with duplicate bindings are signed out everywhere, so an archived identity cannot keep using an existing session; the retained WeChat identity can sign in again. Accounts themselves are not deleted, and deleting an account also deletes its archived bindings.
+Migration `0072_wechat_mp_archived_identities.sql` adds the same archive table to databases that
+already ran the original version of `0071`.
+
 ## Build and publish
 
 The client has its own `package.json`/`package-lock.json` and installs in

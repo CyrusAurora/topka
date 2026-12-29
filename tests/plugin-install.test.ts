@@ -4,8 +4,9 @@
 import "./setup.ts";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -177,6 +178,46 @@ test("git source: inspect pins the commit, confirm installs that commit, scripts
     assert.equal(existsSync(join(dir, "index.mjs")), true);
     assert.equal(existsSync(join(dir, ".git")), false);
     await inst.removeInstalledPlugin("topka-plugin-git-demo");
+
+    // Save a legitimate plan to simulate one inspected before Git symlinks were checked by mode.
+    const earlier = await inst.planInstall(url);
+
+    // Git checks symlinks out as plain files (core.symlinks=false); the tree still records the mode.
+    // Point at valid JSON too: the link itself must be rejected, not only its non-JSON content.
+    await rm(join(src, "package.json"));
+    await writeFile(join(src, "real-package.json"), JSON.stringify(pluginPkg("topka-plugin-git-demo")));
+    await symlink("real-package.json", join(src, "package.json"));
+    for (const branch of ["symlink", "dangling"]) {
+      if (branch === "dangling") {
+        await rm(join(src, "package.json"));
+        await symlink("missing.json", join(src, "package.json"));
+      }
+      git("add", "-A");
+      git("commit", "--quiet", "-m", branch);
+      git("push", "--quiet", repo, "main:refs/heads/" + branch);
+      await assert.rejects(inst.planInstall(url + "#" + branch), {
+        name: "PluginInstallError",
+        message: "The plugin package.json must not be a symlink. Commit package.json as a regular file.",
+      });
+    }
+
+    const linked = execFileSync("git", ["-C", repo, "rev-parse", "refs/heads/symlink"]).toString().trim();
+    const linkedText = "real-package.json";
+    const planFile = join(dataDir, "plugins", ".plans", earlier.id + ".json");
+    const saved = JSON.parse(await readFile(planFile, "utf8")) as Record<string, unknown> & { source: Record<string, unknown> };
+    saved.source.resolved = linked;
+    saved.packageJsonSha256 = createHash("sha256").update(linkedText).digest("hex");
+    await writeFile(planFile, JSON.stringify(saved));
+    await assert.rejects(inst.confirmInstall(earlier.id), /package\.json must not be a symlink/);
+    assert.equal((await inst.listInstalledPlugins()).some((x) => x.name === "topka-plugin-git-demo"), false);
+
+    // Invalid regular files get a clear error that names package.json.
+    await rm(join(src, "package.json"));
+    await writeFile(join(src, "package.json"), "not json");
+    git("add", "-A");
+    git("commit", "--quiet", "-m", "invalid");
+    git("push", "--quiet", repo, "main:refs/heads/invalid");
+    await assert.rejects(inst.planInstall(url + "#invalid"), /The plugin package\.json is not valid JSON\./);
   } finally {
     if (savedCa === undefined) delete process.env.GIT_SSL_CAINFO;
     else process.env.GIT_SSL_CAINFO = savedCa;

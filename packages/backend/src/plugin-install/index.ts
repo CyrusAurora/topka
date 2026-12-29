@@ -163,6 +163,28 @@ async function readSafePackageJson(dir: string): Promise<string> {
   return readFile(pkgReal, "utf8");
 }
 
+// core.symlinks=false checks a symlink out as a plain text file containing its target,
+// so inspect the Git tree itself before reading the checked-out file.
+async function assertGitPackageJson(repo: string, commit: string): Promise<void> {
+  const entry = await run("git", [...gitBaseOpts(), "ls-tree", commit, "--", "package.json"], repo);
+  if (!entry.trim()) throw new PluginInstallError("The plugin has no package.json at its root.");
+  const mode = entry.trim().split(/\s+/)[0];
+  if (mode === "120000") {
+    throw new PluginInstallError("The plugin package.json must not be a symlink. Commit package.json as a regular file.");
+  }
+  if (mode !== "100644" && mode !== "100755") {
+    throw new PluginInstallError("The plugin package.json must be a regular file.");
+  }
+}
+
+function parsePackageJson(pkgText: string): Record<string, unknown> {
+  try {
+    return JSON.parse(pkgText) as Record<string, unknown>;
+  } catch {
+    throw new PluginInstallError("The plugin package.json is not valid JSON.");
+  }
+}
+
 async function registryUrl(cwd: string): Promise<string> {
   const fromEnv = process.env.TOPKA_PLUGIN_REGISTRY?.trim();
   const url = fromEnv || (await run("npm", ["config", "get", "registry"], cwd)).trim();
@@ -197,7 +219,7 @@ async function inspectNpm(p: Extract<Parsed, { type: "npm" }>, spec: string, wor
   return {
     source: { type: "npm", spec, location: registry, resolved: packed[0]!.version },
     pkgText,
-    pkg: JSON.parse(pkgText) as Record<string, unknown>,
+    pkg: parsePackageJson(pkgText),
     tarballPath,
     tarballSha256,
     ...(typeof packed[0]?.integrity === "string" ? { integrity: packed[0].integrity } : {}),
@@ -211,11 +233,12 @@ async function inspectGit(p: Extract<Parsed, { type: "git" }>, spec: string, wor
   await run("git", [...gitOpts, "clone", "--quiet", "--no-recurse-submodules", ...(p.ref && !/^[0-9a-f]{40}$/i.test(p.ref) ? ["--branch", p.ref] : []), "--", p.url, repo], work);
   if (p.ref && /^[0-9a-f]{40}$/i.test(p.ref)) await run("git", [...gitOpts, "checkout", "--detach", "--quiet", p.ref, "--"], repo);
   const commit = (await run("git", ["rev-parse", "HEAD"], repo)).trim();
+  await assertGitPackageJson(repo, commit);
   const pkgText = await readSafePackageJson(repo);
   return {
     source: { type: "git", spec, location: p.url, resolved: commit, ...(p.ref ? { ref: p.ref } : {}) },
     pkgText,
-    pkg: JSON.parse(pkgText) as Record<string, unknown>,
+    pkg: parsePackageJson(pkgText),
   };
 }
 
@@ -373,6 +396,7 @@ export async function confirmInstall(planId: unknown): Promise<InstalledPlugin> 
       await run("git", [...gitOpts, "checkout", "--detach", "--quiet", plan.source.resolved, "--"], repo);
       const head = (await run("git", ["rev-parse", "HEAD"], repo)).trim();
       if (head !== plan.source.resolved) throw new PluginInstallError("The git checkout is not the inspected commit.");
+      await assertGitPackageJson(repo, head);
       await rm(join(repo, ".git"), { recursive: true, force: true });
       const pkgTextRaw = await readSafePackageJson(repo);
       if (sha256(pkgTextRaw) !== plan.packageJsonSha256) throw new PluginInstallError("The plugin changed since it was inspected. Inspect it again.", 409);

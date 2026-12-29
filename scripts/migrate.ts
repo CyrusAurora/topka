@@ -26,12 +26,20 @@ const applied = new Set((await sql<{ name: string }[]>`SELECT name FROM schema_m
 let count = 0;
 for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
   if (applied.has(file)) continue;
+  let archived = 0;
   const text = inlineSeeds(readFileSync(path.join(dir, file), "utf8"));
   await sql.begin(async (tx) => {
     await tx.unsafe(text);
     await tx`INSERT INTO schema_migrations (name) VALUES (${file})`;
+    if (file === "0071_wechat_mp_unique_user.sql") {
+      const [row] = await tx<{ n: number }[]>`SELECT count(*)::int AS n FROM user_identities_archive`;
+      archived = row?.n ?? 0;
+    }
   });
   console.log(`applied ${file}`);
+  if (file === "0071_wechat_mp_unique_user.sql" && archived > 0) {
+    console.warn(`warning: archived ${archived} duplicate WeChat binding(s) in user_identities_archive; each account kept its earliest binding. See docs/miniapp.md.`);
+  }
   count += 1;
 }
 console.log(count === 0 ? "database is up to date" : `${count} migration(s) applied`);
