@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // Bundlers that consume this package as source (Vite/esbuild in miniapp) read
+  // `target`; ES2022 is the floor their parsers and mini-program engines share.
+  "compilerOptions": {
+    "target": "es2022"
+  },
+  "include": ["src/**/*.ts"]
+}

@@ -14,6 +14,7 @@ The tutorial and the README are in Chinese and English; everything else is in En
 - [Alerts](alerts.md): the webhook that tells you when collection or the budget breaks.
 - [Plugins](plugins.md): add source kinds, free model providers, alert channels, chat routes or MCP tools with `@topka/plugin-sdk`.
 - [MCP server](mcp.md): connect Claude Code, Codex, Grok Build, Antigravity or Copilot with a personal token.
+- [WeChat mini-program](miniapp.md): build and publish your own mini-program client (`apps/miniapp/`) on `@topka/client-core`.
 
 ## How it works
 

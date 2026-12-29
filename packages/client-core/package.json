@@ -1,0 +1,11 @@
+{
+  "name": "@topka/client-core",
+  "version": "1.0.3",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Framework-agnostic Topka reader client: bearer-auth HTTP over an injected adapter, plus score-free view models for mobile clients.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

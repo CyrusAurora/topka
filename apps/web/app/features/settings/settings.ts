@@ -68,7 +68,7 @@ export interface SettingsView {
 export const SETTINGS_COPY = zh;
 
 /** The page's GETs: the account, keys, model status, projects and the feed. */
-export const SETTINGS_PATHS = ["/api/auth/me", "/api/me/keys", "/api/me/model-status", "/api/projects", "/api/me/issue-feed"] as const;
+export const SETTINGS_PATHS = ["/api/auth/me", "/api/me/keys", "/api/me/model-status", "/api/projects", "/api/me/issue-feed", "/api/auth/wechat-mp"] as const;
 
 /** 设置's view from the answers (null: not here yet). Only the account answer can fail the page. */
 export function settingsViewOf(data: Responses | null): SettingsView {
@@ -127,7 +127,9 @@ export const SettingsPage: FC<SettingsPageProps> = (props) => {
   const [keyBase, setKeyBase] = useState("");
   const [keyModel, setKeyModel] = useState("");
   // The feed panel starts from the page's answer; an action here replaces it with the api's reply.
+  const [wxBind, setWxBind] = useState<{ enabled: boolean; code: string | null; bound: boolean; state: "idle" | "sending" | "err" }>({ enabled: false, code: null, bound: false, state: "idle" });
   const [feedLocal, setFeed] = useState<{ enabled: boolean | null; url: string | null; state: "idle" | "sending" | "err"; copied: boolean }>({ enabled: null, url: null, state: "idle", copied: false });
+  const wxEnabled = bodyOf<{ enabled?: boolean }>(data?.["/api/auth/wechat-mp"])?.enabled === true;
   const feed = { ...feedLocal, enabled: feedLocal.enabled ?? bodyOf<{ enabled?: boolean }>(data?.["/api/me/issue-feed"])?.enabled === true };
   const [keyState, setKeyState] = useState<{ kind: "idle" | "sending" | "ok" | "err"; message?: string }>({ kind: "idle" });
   const [localeState, setLocaleState] = useState<{ kind: "idle" | "sending" | "ok" | "err" }>({ kind: "idle" });
@@ -212,6 +214,19 @@ export const SettingsPage: FC<SettingsPageProps> = (props) => {
       setFeed({ enabled: body.enabled === true, url: body.url ?? null, state: "idle", copied: false });
     } catch {
       setFeed((cur) => ({ ...cur, state: "err" }));
+    }
+  };
+
+  const makeBindCode = async () => {
+    if (wxBind.state === "sending") return;
+    setWxBind((cur) => ({ ...cur, state: "sending" }));
+    try {
+      const res = await doFetch("/api/me/wechat-bind-code", { method: "POST" });
+      if (!res.ok) return setWxBind((cur) => ({ ...cur, state: "err" }));
+      const body = (await res.json()) as { code?: string; bound?: boolean };
+      setWxBind((cur) => ({ ...cur, code: body.code ?? null, bound: body.bound === true, state: "idle" }));
+    } catch {
+      setWxBind((cur) => ({ ...cur, state: "err" }));
     }
   };
 
@@ -397,6 +412,17 @@ export const SettingsPage: FC<SettingsPageProps> = (props) => {
         ),
         keyRows,
       ),
+
+      wxEnabled ? createElement("section", { className: "settings-section", id: "wechat-mp" },
+        createElement("h2", null, t.wechatHeading),
+        createElement("p", { className: "settings-note" }, t.wechatLead),
+        wxBind.bound ? createElement("p", { className: "settings-note" }, t.wechatBound) : null,
+        wxBind.code ? createElement("p", { className: "settings-row", "data-testid": "wechat-bind-code" }, wxBind.code) : null,
+        createElement("div", { className: "settings-actions" },
+          createElement("button", { type: "button", onClick: () => void makeBindCode(), disabled: wxBind.state === "sending" }, t.wechatMake),
+        ),
+        wxBind.state === "err" ? createElement("p", { role: "alert", className: "settings-msg err" }, t.wechatFailed) : null,
+      ) : null,
 
       createElement("section", { className: "settings-section", id: "reminder" },
         createElement("h2", null, t.feedHeading),

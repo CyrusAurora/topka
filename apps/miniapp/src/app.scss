@@ -1,0 +1,521 @@
+// Magazine chrome shared by every page: paper ground, serif masthead, hairline
+// rules, ink text, one accent. Safe-area padding keeps the tab bar clear on H5
+// and notched phones alike.
+$paper: #faf7f1;
+$card: #fffdf8;
+$ink: #211a13;
+$ink2: #55483a;
+$muted: #8a7f72;
+$line: #e4dacb;
+$accent: #a33327;
+$accentSoft: #f7e8e2;
+
+page {
+  background: $paper;
+  color: $ink;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+}
+
+.page {
+  min-height: 100vh;
+  padding: 28px 36px calc(env(safe-area-inset-bottom) + 48px);
+  box-sizing: border-box;
+}
+
+.masthead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 18px;
+  border-bottom: 2px solid $ink;
+  margin-bottom: 8px;
+}
+
+.masthead-date {
+  font-family: Georgia, "Times New Roman", "Noto Serif", serif;
+  font-size: 44px;
+  letter-spacing: 1px;
+}
+
+.masthead-no {
+  font-size: 24px;
+  color: $muted;
+  letter-spacing: 2px;
+}
+
+.masthead-sub {
+  font-size: 26px;
+  color: $muted;
+}
+
+.page-title {
+  font-family: Georgia, "Times New Roman", "Noto Serif", serif;
+  font-size: 40px;
+}
+
+.empty {
+  padding: 96px 24px;
+  text-align: center;
+}
+
+.empty-title {
+  display: block;
+  font-family: Georgia, "Times New Roman", "Noto Serif", serif;
+  font-size: 34px;
+  line-height: 1.5;
+  color: $ink;
+}
+
+.empty-sub {
+  display: block;
+  margin-top: 16px;
+  font-size: 27px;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.hint {
+  display: block;
+  font-size: 26px;
+  line-height: 1.6;
+  color: $muted;
+}
+
+.note {
+  display: block;
+  margin: 16px 0;
+  font-size: 27px;
+  line-height: 1.6;
+  color: $accent;
+}
+
+.foot {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid $line;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.foot-note {
+  font-size: 25px;
+  color: $muted;
+}
+
+.foot-link {
+  font-size: 27px;
+  color: $accent;
+}
+
+/* issue cards */
+
+.issue-item {
+  background: $card;
+  border-bottom: 1px solid $line;
+  padding: 28px 4px;
+}
+
+.issue-head {
+  display: flex;
+  align-items: flex-start;
+}
+
+.issue-no {
+  width: 64px;
+  flex: none;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 30px;
+  color: $accent;
+  padding-top: 4px;
+}
+
+.issue-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.issue-title {
+  display: block;
+  font-family: Georgia, "Times New Roman", "Noto Serif", serif;
+  font-size: 33px;
+  line-height: 1.45;
+}
+
+.issue-core {
+  display: block;
+  margin-top: 10px;
+  font-size: 28px;
+  line-height: 1.55;
+  color: $ink2;
+}
+
+.issue-meta {
+  display: block;
+  margin-top: 12px;
+  font-size: 24px;
+  color: $muted;
+}
+
+.issue-toggle {
+  flex: none;
+  margin-left: 16px;
+  font-size: 24px;
+  color: $accent;
+  padding-top: 8px;
+}
+
+.issue-more {
+  margin: 20px 0 4px 64px;
+  padding-top: 20px;
+  border-top: 1px dashed $line;
+}
+
+.issue-summary {
+  display: block;
+  font-size: 29px;
+  line-height: 1.7;
+  color: $ink2;
+}
+
+.issue-actions {
+  margin-top: 22px;
+  display: flex;
+  gap: 16px;
+}
+
+.btn-copy {
+  background: $accentSoft;
+  color: $accent;
+  font-size: 26px;
+  border-radius: 999px;
+  padding: 10px 28px;
+  border: 1px solid $line;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.btn-copy::after {
+  border: none;
+}
+
+/* buttons & fields */
+
+.btn-primary {
+  background: $ink;
+  color: $paper;
+  font-size: 29px;
+  border-radius: 16px;
+  padding: 18px 0;
+  margin: 16px 0 0;
+  width: 100%;
+  line-height: 1.4;
+}
+
+.btn-primary::after,
+.btn-ghost::after,
+.btn-danger::after {
+  border: none;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: $ink;
+  border: 1px solid $line;
+  font-size: 29px;
+  border-radius: 16px;
+  padding: 18px 0;
+  margin: 16px 0 0;
+  width: 100%;
+  line-height: 1.4;
+}
+
+.btn-danger {
+  background: $accent;
+  color: #fff;
+  font-size: 29px;
+  border-radius: 16px;
+  padding: 18px 0;
+  margin: 0;
+  flex: 1;
+  line-height: 1.4;
+}
+
+.field {
+  background: $card;
+  border: 1px solid $line;
+  border-radius: 16px;
+  padding: 24px 28px;
+  font-size: 29px;
+  margin-top: 20px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.login-panel {
+  padding: 48px 8px;
+}
+
+.login-actions {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* archive */
+
+.arch-item {
+  display: flex;
+  align-items: flex-start;
+  padding: 28px 4px;
+  border-bottom: 1px solid $line;
+}
+
+.arch-date {
+  width: 170px;
+  flex: none;
+  font-family: Georgia, "Times New Roman", "Noto Serif", serif;
+  font-size: 32px;
+}
+
+.arch-sub {
+  display: block;
+  margin-top: 8px;
+  font-size: 24px;
+  color: $muted;
+}
+
+.arch-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.arch-titles {
+  font-size: 28px;
+  line-height: 1.55;
+  color: $ink2;
+}
+
+.arch-no {
+  flex: none;
+  font-size: 24px;
+  color: $muted;
+  letter-spacing: 1px;
+  padding-top: 6px;
+}
+
+/* projects & chat */
+
+.proj-list {
+  margin-bottom: 36px;
+}
+
+.proj-card {
+  background: $card;
+  border: 1px solid $line;
+  border-radius: 20px;
+  padding: 26px 28px;
+  margin-bottom: 18px;
+}
+
+.proj-target {
+  display: block;
+  font-family: Georgia, "Times New Roman", "Noto Serif", serif;
+  font-size: 32px;
+}
+
+.proj-purpose {
+  display: block;
+  margin-top: 10px;
+  font-size: 27px;
+  line-height: 1.6;
+  color: $ink2;
+}
+
+.proj-status {
+  display: block;
+  margin-top: 10px;
+  font-size: 24px;
+  color: $muted;
+}
+
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 28px;
+}
+
+.chat-user {
+  align-self: flex-end;
+  background: $ink;
+  color: $paper;
+  border-radius: 24px 24px 8px 24px;
+  padding: 20px 26px;
+  max-width: 82%;
+  font-size: 29px;
+  line-height: 1.6;
+}
+
+.chat-assistant {
+  align-self: flex-start;
+  background: $card;
+  border: 1px solid $line;
+  border-radius: 24px 24px 24px 8px;
+  padding: 20px 26px;
+  max-width: 88%;
+  font-size: 29px;
+  line-height: 1.6;
+  color: $ink;
+}
+
+.chat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.chip {
+  background: $accentSoft;
+  color: $accent;
+  border: 1px solid $line;
+  border-radius: 999px;
+  padding: 8px 24px;
+  font-size: 26px;
+}
+
+.chip::after {
+  border: none;
+  margin: 0;
+}
+
+.proposal-card {
+  margin-top: 18px;
+  border: 1px solid $ink;
+  border-radius: 18px;
+  padding: 24px 26px;
+  background: $paper;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.proposal-card.danger {
+  border-color: $accent;
+}
+
+.proposal-title {
+  display: block;
+  font-family: Georgia, "Times New Roman", "Noto Serif", serif;
+  font-size: 31px;
+  margin-bottom: 14px;
+}
+
+.proposal-row {
+  display: block;
+  font-size: 27px;
+  line-height: 1.65;
+  color: $ink2;
+}
+
+.proposal-warn {
+  display: block;
+  margin-top: 12px;
+  font-size: 26px;
+  line-height: 1.6;
+  color: $accent;
+}
+
+.proposal-actions {
+  display: flex;
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.proposal-actions .btn-ghost,
+.proposal-actions .btn-danger,
+.proposal-actions .btn-primary {
+  margin: 0;
+}
+
+.proposal-closed {
+  display: block;
+  margin-top: 14px;
+  font-size: 26px;
+  color: $muted;
+}
+
+.chat-input-row {
+  display: flex;
+  gap: 14px;
+  align-items: flex-end;
+}
+
+.chat-input {
+  flex: 1;
+  background: $card;
+  border: 1px solid $line;
+  border-radius: 20px;
+  padding: 22px 26px;
+  font-size: 29px;
+  min-height: 88px;
+  box-sizing: border-box;
+}
+
+.btn-send {
+  background: $ink;
+  color: $paper;
+  font-size: 28px;
+  border-radius: 20px;
+  padding: 0 34px;
+  height: 88px;
+  line-height: 88px;
+  margin: 0;
+  flex: none;
+}
+
+.btn-send::after {
+  border: none;
+}
+
+/* me */
+
+.me-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 26px 4px;
+  border-bottom: 1px solid $line;
+}
+
+.me-label {
+  font-size: 29px;
+}
+
+.me-value {
+  font-size: 27px;
+  color: $muted;
+}
+
+.bind-code {
+  display: block;
+  margin-top: 12px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 40px;
+  letter-spacing: 4px;
+  color: $ink;
+}
+
+.remind-btn {
+  margin-top: 28px;
+}
+
+.remind-btn::after {
+  border: none;
+}
+
+/* H5 draws an empty icon box for tab items without icons; the mini-program shows text only. */
+.weui-tabbar__icon {
+  display: none;
+}
