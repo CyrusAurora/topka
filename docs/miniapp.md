@@ -43,7 +43,7 @@ WECHAT_MP_REMINDER_TEMPLATE_ID=<subscribe-message template id, optional>
 
 `WECHAT_MP_APPID` and `WECHAT_MP_SECRET` come from the mini-program admin
 (开发管理 → 开发设置 → 开发者ID). `WECHAT_MP_REMINDER_TEMPLATE_ID` is the
-一次性订阅消息 template the reader subscribes to from 今日's “明早提醒我”
+一次性订阅消息 template the reader subscribes to from 今日's “提醒我”
 button; leave it empty to hide that button. (Advanced: `WECHAT_MP_API_BASE`
 overrides the default `https://api.weixin.qq.com` code-exchange endpoint.)
 
@@ -67,7 +67,7 @@ overrides the default `https://api.weixin.qq.com` code-exchange endpoint.)
    deletes that session server-side.
 
 The H5 build (`npm run miniapp:build:h5`) has no `wx.login`: it reads the same bearer
-token from browser storage if present (paste one in 我的 to sign in), and also
+token from browser storage if present (paste one on the sign-in panel), and also
 sends credentials so a same-origin web session cookie works when the H5 build
 is served from the site origin.
 
@@ -112,13 +112,15 @@ and category/qualification checks happen there.
   and token store, plus score-free view models (`toIssueView`). Internal
   selection scores are never copied into a view model or shown anywhere.
   Tests: `node --test packages/client-core/tests/client-core.test.ts`.
-- `apps/miniapp/src/pages/` — `today` （今日 + 明早提醒）, `archive` （往期列表）,
-  `issue` （单期）, `projects` (project list + chat with proposal cards), `me`
-  （登录状态 / 绑定状态 / 待发送提醒 / 退出登录）. Tab bar: 今日 · 往期 · 项目 · 我的.
+- `apps/miniapp/src/pages/` — `today` （今日 + 展开摘要 + 往期 / 提醒我）, `chat`
+  （对话建项目 + 提案卡片 + 我的项目抽屉 + 退出登录）, `archive` （往期列表）,
+  `issue` （单期）, `bind` （绑定码 / 开放注册建号）. Top navigation switches
+  between 今日 and 对话 (no bottom tab bar), matching the mobile screenshots in
+  the README.
 
-Reminders: tapping “明早提醒我” on 今日 calls `wx.requestSubscribeMessage` with
+Reminders: tapping “提醒我” in 今日's footer calls `wx.requestSubscribeMessage` with
 the configured template and reports the accepted ids to
-`POST /api/me/reminders`; granted-but-unsent counts show on 我的. To send the
+`POST /api/me/reminders`; once granted, the footer button shows “已设提醒”. To send the
 morning reminder, load `examples/plugins/wechat-subscribe-notify` on the
 worker (`TOPKA_PLUGINS=examples/plugins/wechat-subscribe-notify`). The worker
 schedule `wechat.reminders` runs at 08:10 Asia/Taipei, after the 08:00 issue
@@ -127,3 +129,14 @@ today, and only when today's issue has a number. It needs
 `WECHAT_MP_APPID`, `WECHAT_MP_SECRET` and `WECHAT_MP_REMINDER_TEMPLATE_ID`.
 The default template fields are `thing1` and `time2`; `WECHAT_MP_REMINDER_DATA`
 can override them with `{date}`, `{count}` and `{no}`.
+
+## Build-toolchain advisories
+
+`apps/miniapp/` installs Taro 4 (`@tarojs/cli`, `@tarojs/vite-runner`) in
+isolation from the root workspace. Safe `overrides` pin patched versions of
+transitive packages (`lodash-es`, `serialize-javascript`, `swiper`, `esbuild`,
+`adm-zip`, `vite` 5.4.x, etc.); the remaining advisories reported by
+`npm audit` / Dependabot come from build-time dev dependencies pulled by Taro 4
+itself (`@tarojs/cli`'s `download-git-repo` → `decompress`/`git-clone`, and
+`@tarojs/vite-runner`'s `html-minifier`/`vite` 5 peer constraint) and never
+ship in the compiled mini-program or H5 bundle.

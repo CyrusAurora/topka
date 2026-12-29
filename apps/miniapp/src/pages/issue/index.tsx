@@ -1,101 +1,160 @@
-// 单期: one past issue by date (往期 → 单期). Same cards as 今日.
+// 单期: one past issue by date (往期 → 单期). The same masthead and expandable
+// items as 今日, with a footer naming the day and a way back to today.
 import { useCallback, useState } from "react";
-import { Button, Text, View } from "@tarojs/components";
-import Taro, { useDidShow, useRouter } from "@tarojs/taro";
-import { ApiError, formatDateLabel, toIssueView, type IssueView } from "@topka/client-core";
+import { Text, View } from "@tarojs/components";
+import { useDidShow, useRouter } from "@tarojs/taro";
+import { ApiError, toIssueView, type IssueView } from "@topka/client-core";
 import IssueItem from "../../components/IssueItem";
 import LoginPanel from "../../components/LoginPanel";
+import Masthead, { projectLabelOf } from "../../components/Masthead";
+import NavBar from "../../components/NavBar";
 import { api } from "../../lib/client";
-import { errorDetail, useSession } from "../../lib/session";
+import { monthDayLabel, useLocale, useStrings } from "../../lib/i18n";
+import { goToday } from "../../lib/nav";
+import { errorDetail, markSignedIn, useSession } from "../../lib/session";
 
 type Phase = "loading" | "ready" | "failed" | "not-found";
 interface State {
   phase: Phase;
   view: IssueView | null;
+  projectTargets: string[];
   detail: string;
 }
 
+const SKELETON = [1, 2, 3];
+
 export default function IssuePage() {
   const session = useSession();
+  const locale = useLocale();
+  const t = useStrings();
   const router = useRouter();
   const date = String(router.params.date ?? "");
-  const [state, setState] = useState<State>({ phase: "loading", view: null, detail: "" });
+  const [state, setState] = useState<State>({ phase: "loading", view: null, projectTargets: [], detail: "" });
 
   const load = useCallback(async () => {
     if (!date) {
-      setState({ phase: "not-found", view: null, detail: "" });
+      setState((cur) => ({ ...cur, phase: "not-found", view: null }));
       return;
     }
-    setState((cur) => ({ phase: "loading", view: null, detail: cur.detail }));
+    setState((cur) => ({ ...cur, phase: "loading", view: null }));
     try {
-      const out = await api.issue(date);
-      setState({ phase: "ready", view: toIssueView(out.issue), detail: "" });
+      const [out, projects] = await Promise.all([
+        api.issue(date),
+        api.projects().catch(() => null),
+      ]);
+      markSignedIn();
+      const targets = (projects?.projects ?? []).map((p) => p.target);
+      setState({
+        phase: "ready",
+        view: toIssueView(out.issue),
+        projectTargets: targets,
+        detail: "",
+      });
     } catch (e) {
-      const detail = errorDetail(e, "这一期暂时打不开，请稍后再试。");
       const notFound = e instanceof ApiError && e.status === 404;
-      setState({ phase: notFound ? "not-found" : "failed", view: null, detail });
+      setState((cur) => ({
+        ...cur,
+        phase: notFound ? "not-found" : "failed",
+        view: null,
+        detail: errorDetail(e, t.failedTitle),
+      }));
     }
-  }, [date]);
+  }, [date, t]);
 
   useDidShow(() => {
     void load();
   });
 
+  const view = state.view;
+  // Mirrors 今日: each item names its project only when the reader follows several.
+  const itemMulti = state.projectTargets.length > 1;
+  const projectLabel = projectLabelOf(state.projectTargets, t.projectsCount);
+
   let body: React.ReactNode;
-  if (session.kind !== "signed_in") {
-    body = <LoginPanel />;
-  } else if (state.phase === "loading") {
+  if (session.kind !== "signed_in" && session.kind !== "loading") {
     body = (
-      <View className="empty">
-        <Text className="empty-title">正在翻这一期……</Text>
+      <View className="m-list">
+        <LoginPanel />
+      </View>
+    );
+  } else if (state.phase === "loading" || session.kind === "loading") {
+    body = (
+      <View className="m-list">
+        {SKELETON.map((n) => (
+          <View key={n} className="sk-item">
+            <View className="sk sk-n" />
+            <View className="sk-b">
+              <View className="sk sk-l" style={{ width: "88%" }} />
+              <View className="sk sk-l" style={{ width: "52%" }} />
+              <View className="sk sk-l" style={{ width: "76%", height: 12 }} />
+            </View>
+          </View>
+        ))}
       </View>
     );
   } else if (state.phase === "not-found") {
     body = (
-      <View className="empty">
-        <Text className="empty-title">这一天没有你的这一期。</Text>
-        <Text className="empty-sub">那天没有够格的内容。</Text>
+      <View className="m-list">
+        <View className="m-empty">
+          <Text className="e-t">{t.issueMissingTitle}</Text>
+        </View>
       </View>
     );
-  } else if (state.phase === "failed" || !state.view) {
+  } else if (state.phase === "failed" || !view) {
     body = (
-      <View className="empty">
-        <Text className="empty-title">这一期暂时打不开，请稍后再试。</Text>
-        <Text className="note">{state.detail}</Text>
-        <Button className="btn-primary" onClick={() => void load()}>
-          再试一次
-        </Button>
+      <View className="m-list">
+        <View className="m-empty">
+          <Text className="e-t">{t.failedTitle}</Text>
+          <Text className="e-s">{state.detail}</Text>
+          <View className="btn dark btn-block" onClick={() => void load()}>
+            <Text>{t.retry}</Text>
+          </View>
+        </View>
       </View>
     );
-  } else if (!state.view.items.length) {
+  } else if (!view.items.length) {
     body = (
-      <View className="empty">
-        <Text className="empty-title">这一天没有出这一期</Text>
-        <Text className="empty-sub">没有内容的一天不占一期。</Text>
-      </View>
+      <>
+        <Masthead dateISO={view.date || date} no={view.no} projectLabel={projectLabel} showSubline />
+        <View className="m-list">
+          <View className="m-empty">
+            <Text className="e-t">{t.issueZeroTitle}</Text>
+          </View>
+        </View>
+      </>
     );
   } else {
     body = (
-      <View>
-        {state.view.items.map((item, i) => (
-          <IssueItem key={item.id} item={item} index={i} />
-        ))}
-      </View>
+      <>
+        <Masthead dateISO={view.date || date} no={view.no} projectLabel={projectLabel} showSubline />
+        <View className={`m-list${view.items.length > 1 ? " fill" : ""}`}>
+          {view.items.map((item, i) => (
+            <IssueItem key={item.id} item={item} index={i} issueDate={view.date || date} multi={itemMulti} />
+          ))}
+        </View>
+      </>
     );
   }
 
+  const footDate = monthDayLabel(view?.date || date, locale);
+  const showFooter = state.phase === "ready" && session.kind === "signed_in";
+
   return (
-    <View className="page">
-      <View className="masthead">
-        <Text className="masthead-date">{formatDateLabel(date || state.view?.date || "")}</Text>
-        <Text className="masthead-no">{state.view?.no ? `No. ${String(state.view.no).padStart(3, "0")}` : ""}</Text>
-      </View>
+    <View className="m-page">
+      <NavBar mode="back" />
       {body}
-      <View className="foot">
-        <Text className="foot-link" onClick={() => Taro.switchTab({ url: "/pages/archive/index" })}>
-          回往期列表
-        </Text>
-      </View>
+      {showFooter ? (
+        <View className="m-foot">
+          <View className="f-row">
+            <Text className="f-l">{t.issueFooter(footDate)}</Text>
+            <View className="f-r">
+              <Text className="f-a hit" onClick={goToday}>
+                {t.backToday}
+              </Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }

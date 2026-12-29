@@ -1,3 +1,4 @@
 export default definePageConfig({
-  navigationBarTitleText: "往期",
+  navigationStyle: "custom",
+  backgroundColor: "#f4f2ec",
 });

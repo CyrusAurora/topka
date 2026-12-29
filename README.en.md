@@ -42,7 +42,7 @@ Every issue stays in Archive:
 
 <img src="docs/assets/screenshot-archive.en.png" alt="Archive: No.002 and No.001" width="100%">
 
-As a WeChat mini-program or a mobile app:
+As a self-hosted WeChat mini-program (source in [`apps/miniapp/`](apps/miniapp/), setup in [`docs/miniapp.md`](docs/miniapp.md); no official instance is run):
 
 <table>
 <tr>

@@ -8,6 +8,8 @@ import {
   createClient,
   createMemoryTokenStore,
   formatDateLabel,
+  formatIssueMastheadDate,
+  formatRelativeItemDate,
   originalLinkAction,
   toIssueView,
   type HttpAdapter,
@@ -230,4 +232,89 @@ test("formatDateLabel and originalLinkAction", () => {
   assert.equal(originalLinkAction(" https://example.com/x "), "https://example.com/x");
   assert.equal(originalLinkAction(null), "");
   assert.equal(originalLinkAction(undefined), "");
+});
+
+test("markRead posts the article id and me reads the signed-in user", async () => {
+  const seen: Seen[] = [];
+  const client = createClient({
+    baseUrl: "",
+    http: fakeHttp(
+      {
+        "POST /api/me/issues/read": { status: 200, data: { ok: true } },
+        "GET /api/auth/me": {
+          status: 200,
+          data: { user: { id: "u1", email: "reader@example.com", displayName: "示例读者", locale: "en", timezone: "Asia/Shanghai" } },
+        },
+      },
+      seen,
+    ),
+    tokens: createMemoryTokenStore("tok-abc"),
+  });
+  assert.deepEqual(await client.markRead("a1"), { ok: true });
+  assert.deepEqual(seen[0]!.body, { articleId: "a1" });
+  assert.equal(seen[0]!.method, "POST");
+
+  const me = await client.me();
+  assert.equal(me.user.id, "u1");
+  assert.equal(me.user.email, "reader@example.com");
+  assert.equal(me.user.locale, "en");
+  assert.equal(seen[1]!.method, "GET");
+});
+
+test("view carries both halves, host, tag and read state (and stays score-free)", () => {
+  const item = toIssueView(TODAY as unknown as IssueDetail).items[0]!;
+  assert.equal(item.position, 1);
+  assert.equal(item.titleA, "标题上半");
+  assert.equal(item.titleB, "：下半");
+  assert.equal(item.coreA, "一句看点");
+  assert.equal(item.coreB, "两句看点");
+  assert.equal(item.tag, "芯片");
+  assert.equal(item.host, "example.com");
+  assert.equal(item.read, false);
+  assert.equal("score" in item, false);
+
+  // opened accepts an array or a Set and marks only those items read.
+  assert.equal(toIssueView(TODAY as never, ["a1"]).items[0]!.read, true);
+  assert.equal(toIssueView(TODAY as never, new Set(["other"])).items[0]!.read, false);
+  assert.equal(toIssueView(TODAY as never, new Set(["a1"])).items[0]!.read, true);
+
+  // A payload carrying `opened` keeps its read state without a second argument.
+  const withOpened = { ...TODAY, opened: ["a1"] };
+  assert.equal(toIssueView(withOpened as never).items[0]!.read, true);
+
+  // Host: leading www. is stripped; a missing or unparseable URL has no host.
+  const custom = {
+    date: "2026-12-29",
+    no: 8,
+    items: [
+      { id: "w1", position: 1, title_a: "甲", title_b: "乙", url: "https://www.example.org/x?y=1" },
+      { id: "w2", position: 2, title: "只有标题" },
+      { id: "w3", position: 3, title_a: "丙", url: "not a url" },
+    ],
+  } as unknown as IssueDetail;
+  const rows = toIssueView(custom).items;
+  assert.equal(rows[0]!.host, "example.org");
+  assert.equal(rows[0]!.titleA, "甲");
+  assert.equal(rows[0]!.titleB, "乙");
+  assert.equal(rows[1]!.host, undefined);
+  assert.equal(rows[1]!.title, "只有标题");
+  assert.equal(rows[1]!.titleA, "只有标题");
+  assert.ok(rows[2]!.host === undefined);
+});
+
+test("formatIssueMastheadDate and formatRelativeItemDate (zh and en)", () => {
+  // 2026-12-29 is a Tuesday; 2026-12-28 is the day before.
+  assert.deepEqual(formatIssueMastheadDate("2026-12-29"), { date: "12.29", weekday: "周二" });
+  assert.deepEqual(formatIssueMastheadDate("2026-12-29", "en"), { date: "12.29", weekday: "Tue" });
+  assert.deepEqual(formatIssueMastheadDate("2026-01-05"), { date: "01.05", weekday: "周一" });
+  assert.deepEqual(formatIssueMastheadDate(""), { date: "", weekday: "" });
+
+  assert.equal(formatRelativeItemDate("2026-12-29T01:00:00.000Z", "2026-12-29"), "今天");
+  assert.equal(formatRelativeItemDate("2026-12-29", "2026-12-29"), "今天");
+  assert.equal(formatRelativeItemDate("2026-12-28T01:00:00.000Z", "2026-12-29"), "12月28日");
+  assert.equal(formatRelativeItemDate("2026-12-29T01:00:00.000Z", "2026-12-29", "en"), "Today");
+  assert.equal(formatRelativeItemDate("2026-12-28T01:00:00.000Z", "2026-12-29", "en"), "Dec 28");
+  assert.equal(formatRelativeItemDate(null, "2026-12-29"), "");
+  assert.equal(formatRelativeItemDate(undefined, "2026-12-29", "en"), "");
+  assert.equal(formatRelativeItemDate("not-a-date", "2026-12-29"), "");
 });

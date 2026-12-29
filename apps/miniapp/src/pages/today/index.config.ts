@@ -1,3 +1,4 @@
 export default definePageConfig({
-  navigationBarTitleText: "今日",
+  navigationStyle: "custom",
+  backgroundColor: "#f4f2ec",
 });

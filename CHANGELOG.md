@@ -47,9 +47,11 @@ now plugins written the same way. Nothing changes for readers or for an existing
 - **`@topka/client-core`**: a framework-agnostic reader client (no DOM, no React) over an injected
   HTTP adapter and token store — typed 今日 / 往期 / 单期 / 项目 / 对话 calls, bearer auth, `ApiError`
   from problem+json, and score-free view models. No runtime dependencies.
-- **WeChat mini-program client (`apps/miniapp/`)**: a Taro 4 + React client with 今日 (with the
-  明早提醒我 subscribe-message button), 往期， 单期， project chat with 确认/取消 proposal cards, and a
-  我的 page. Isolated install outside the root workspaces; publish it under your own mini-program
+- **WeChat mini-program client (`apps/miniapp/`)**: a Taro 4 + React editorial client matching
+  the README mobile screenshots — top 今日 / 对话 switch, inline item expansion with copy-original-link
+  and 提醒我 subscribe-message footer, 往期, 单期, project chat with 确认/取消 proposal cards, the
+  我的项目 sheet, and zh-CN / en copy. Isolated install outside the root workspaces; publish it under
+  your own mini-program
   account. A signed-in reader generates the 8-character bind code on the web Settings page (shown
   only when WeChat login is enabled), valid 10 minutes, and enters it in the mini-program; the
   `examples/plugins/wechat-subscribe-notify` plugin sends the morning reminder from the worker.

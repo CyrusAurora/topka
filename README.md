@@ -42,7 +42,7 @@ docker compose up -d --build
 
 <img src="docs/assets/screenshot-archive.png" alt="往期：No.002 与 No.001" width="100%">
 
-做成微信小程序或手机 App，是这样：
+做成微信小程序，是这样（源码在 [`apps/miniapp/`](apps/miniapp/)，自部署说明见 [`docs/miniapp.md`](docs/miniapp.md)；本项目不运营官方实例）：
 
 <table>
 <tr>

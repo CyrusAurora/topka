@@ -16,6 +16,8 @@
 //   POST /api/me/chat           -> { reply, status, card, turnId, ... }
 //   POST /api/me/chat/confirm|cancel { proposalId }
 //   POST /api/me/chat/delete-proposal { projectId }  (deleteProposal takes the project id)
+//   POST /api/me/issues/read    { articleId }        (markRead)
+//   GET  /api/auth/me           -> { user }          (me)
 //   GET  /api/auth/wechat-mp    -> { enabled, registrationOpen, reminderTemplateId }
 //   POST /api/auth/wechat-mp    -> signed_in | needs_binding
 //   POST /api/me/wechat-bind-code, GET|POST /api/me/reminders
@@ -130,6 +132,7 @@ export interface Project {
   purpose: string;
   focus?: string;
   exclusions?: string;
+  sourceCount?: number;
   currentRevision?: number;
   status: string;
   createdAt?: string;
@@ -240,6 +243,8 @@ export interface CreateProjectInput {
 }
 
 export interface TopkaClient {
+  me(): Promise<{ user: { id: string; email?: string; displayName?: string | null; locale?: string; timezone?: string } }>;
+  markRead(articleId: string): Promise<{ ok: true }>;
   wechatStatus(): Promise<WechatStatus>;
   wechatLogin(input: { code: string; bindCode?: string; createAccount?: boolean }): Promise<WechatLoginResult>;
   logout(): Promise<{ ok: true }>;
@@ -297,6 +302,13 @@ export function createClient(opts: { baseUrl: string; http: HttpAdapter; tokens:
   }
 
   return {
+    me: () =>
+      call<{ user: { id: string; email?: string; displayName?: string | null; locale?: string; timezone?: string } }>(
+        "GET",
+        "/api/auth/me",
+      ),
+    markRead: (articleId) => call<{ ok: true }>("POST", "/api/me/issues/read", { articleId }),
+
     wechatStatus: () => call<WechatStatus>("GET", "/api/auth/wechat-mp"),
 
     async wechatLogin(input) {
@@ -348,16 +360,26 @@ export function createClient(opts: { baseUrl: string; http: HttpAdapter; tokens:
 /** One card as a phone shows it: title, one-line core, summary, source, original link. No score. */
 export interface IssueItemView {
   id: string;
+  position?: number;
   title: string;
+  /** The two title halves, each on its own line in the magazine list. */
+  titleA?: string;
+  titleB?: string;
   /** The one-line "意味着什么" under the title (core_a + core_b); the list's one-line summary. */
   core?: string;
+  coreA?: string;
+  coreB?: string;
   /** The card's summary paragraph; falls back to the core line when there is none. */
   summary?: string;
   sourceName?: string;
   originalUrl?: string;
+  /** Hostname of `originalUrl` with any leading `www.` stripped (the expanded pane's source line). */
+  host?: string;
   tag?: string;
   projectTarget?: string;
   publishedAt?: string | null;
+  /** Whether the reader has opened this item (from the `opened` set passed to toIssueView). */
+  read: boolean;
 }
 
 export interface IssueView {
@@ -386,20 +408,48 @@ export function joinHalves(a: string | null | undefined, b: string | null | unde
   return gap ? `${x} ${y}` : `${x}${y}`;
 }
 
-function itemView(item: IssueItem): IssueItemView {
+/** The hostname a reader sees under an expanded card: from the original URL, `www.` stripped. */
+function hostOfUrl(url: string | null | undefined): string | undefined {
+  const raw = String(url ?? "").trim();
+  if (!raw) return undefined;
+  try {
+    const host = new URL(raw).hostname.replace(/^www\./i, "");
+    if (host) return host;
+  } catch {
+    // Fall through to the scheme regex below (mirrors the web magazine's hostOf).
+  }
+  const m = /^[a-z][a-z0-9+.-]*:\/\/([^/?#:]+)/i.exec(raw);
+  const host = m?.[1]?.replace(/^www\./i, "").toLowerCase();
+  return host || undefined;
+}
+
+function itemView(item: IssueItem, opened?: ReadonlySet<string>): IssueItemView {
+  const titleA0 = tidyCopy(item.title_a) || undefined;
+  const titleB0 = tidyCopy(item.title_b) || undefined;
   const title = joinHalves(item.title_a, item.title_b) || tidyCopy(item.title);
+  const titleA = titleA0 ?? (titleB0 ? undefined : tidyCopy(item.title) || undefined);
+  const coreA = tidyCopy(item.core_a) || undefined;
+  const coreB = tidyCopy(item.core_b) || undefined;
   const core = joinHalves(item.core_a, item.core_b) || undefined;
   const summary = tidyCopy(item.summary) || core;
+  const host = hostOfUrl(item.url);
   const view: IssueItemView = {
     id: item.id,
+    ...(item.position !== undefined ? { position: item.position } : {}),
     title,
+    ...(titleA ? { titleA } : {}),
+    ...(titleB0 ? { titleB: titleB0 } : {}),
     ...(core ? { core } : {}),
+    ...(coreA ? { coreA } : {}),
+    ...(coreB ? { coreB } : {}),
     ...(summary ? { summary } : {}),
     ...(item.source ? { sourceName: item.source } : {}),
     ...(item.url ? { originalUrl: item.url } : {}),
+    ...(host ? { host } : {}),
     ...(item.tag ? { tag: item.tag } : {}),
     ...(item.project?.target ? { projectTarget: item.project.target } : {}),
     publishedAt: item.publishedAt ?? item.listedAt ?? null,
+    read: opened ? opened.has(item.id) : false,
   };
   return view;
 }
@@ -409,16 +459,26 @@ function itemView(item: IssueItem): IssueItemView {
  * the issue itself, the /api/me/today payload, or its { issue } wrapper.
  * Only reader fields are copied — `score` and the other internal fields never reach the view.
  */
-export function toIssueView(input: IssueDetail | TodayIssue | { issue: IssueDetail | null } | null | undefined): IssueView {
+export function toIssueView(
+  input: IssueDetail | TodayIssue | { issue: IssueDetail | null } | null | undefined,
+  opened?: Set<string> | string[],
+): IssueView {
   const issue: IssueDetail | null | undefined =
     input && typeof input === "object" && "issue" in input
       ? (input as { issue: IssueDetail | null }).issue
       : (input as IssueDetail | null | undefined);
   if (!issue) return { date: "", items: [] };
+  // Read marks: the caller's `opened` wins, unioned with any `opened` the payload itself carries
+  // (GET /api/me/today answers it) so a payload passed straight in keeps its read state.
+  const readSet = new Set<string>();
+  const payloadOpened =
+    input && typeof input === "object" && "opened" in input ? (input as { opened?: string[] }).opened : undefined;
+  for (const id of payloadOpened ?? []) readSet.add(id);
+  for (const id of opened ?? []) readSet.add(id);
   return {
     date: issue.date ?? "",
     ...(issue.no !== undefined ? { no: issue.no } : {}),
-    items: (issue.items ?? []).map(itemView),
+    items: (issue.items ?? []).map((item) => itemView(item, readSet)),
   };
 }
 
@@ -429,6 +489,60 @@ export function formatDateLabel(input: string | Date): string {
   const d = input instanceof Date ? input : new Date(typeof input === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input) ? `${input}T00:00:00Z` : input);
   if (Number.isNaN(d.getTime())) return String(input);
   return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日 ${WEEKDAYS[d.getUTCDay()] ?? ""}`.trim();
+}
+
+const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A YYYY-MM-DD day (or an ISO instant) in UTC. Null when unparseable. */
+function parseDayUtc(input: string | null | undefined): Date | null {
+  const raw = String(input ?? "").trim();
+  if (!raw) return null;
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T00:00:00Z` : raw);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function isEnglish(locale?: string): boolean {
+  return String(locale ?? "").toLowerCase().startsWith("en");
+}
+
+/**
+ * The magazine masthead for an issue day: `2026-12-29` as `{ date: "12.29", weekday: "周二" }`
+ * (or `{ date: "12.29", weekday: "Tue" }` for `en`). Unparseable input gives empty parts.
+ */
+export function formatIssueMastheadDate(isoDate: string, locale?: string): { date: string; weekday: string } {
+  const d = parseDayUtc(isoDate);
+  if (!d) return { date: "", weekday: "" };
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const weekdays = isEnglish(locale) ? WEEKDAYS_EN : WEEKDAYS;
+  return {
+    date: `${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())}`,
+    weekday: weekdays[d.getUTCDay()] ?? "",
+  };
+}
+
+/**
+ * An item's meta-line date against its issue's day: the same calendar day reads `今天` / `Today`,
+ * any other day its own `12月28日` / `Dec 28`. A missing or unparseable instant reads as "".
+ */
+export function formatRelativeItemDate(
+  iso: string | null | undefined,
+  issueDate: string,
+  locale?: string,
+): string {
+  const d = parseDayUtc(iso);
+  if (!d) return "";
+  const issue = parseDayUtc(issueDate);
+  const en = isEnglish(locale);
+  if (
+    issue &&
+    d.getUTCFullYear() === issue.getUTCFullYear() &&
+    d.getUTCMonth() === issue.getUTCMonth() &&
+    d.getUTCDate() === issue.getUTCDate()
+  ) {
+    return en ? "Today" : "今天";
+  }
+  return en ? `${MONTHS_EN[d.getUTCMonth()]} ${d.getUTCDate()}` : `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`;
 }
 
 /** The text a "复制原文链接" button puts on the clipboard for this item: the original URL itself. */
