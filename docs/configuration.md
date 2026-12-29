@@ -194,7 +194,7 @@ language (`users.locale`, `zh-CN` or `en`). Both are set in Settings or with `PA
 | `WECHAT_MP_REMINDER_DATA` | empty | No | JSON object overriding the subscribe-message template fields (default `thing1` and `time2`); `{date}`, `{count}` and `{no}` are replaced. |
 | `WECHAT_MP_STATE` | `formal` | No | Mini-program state sent with the subscribe message (`formal`, `trial` or `developer`). |
 | `WECHAT_MP_API_BASE` | `https://api.weixin.qq.com` | No | Base URL for the WeChat `code2Session` exchange (tests/advanced only). |
-| `TOPKA_API_BASE` | empty | No | Build-time origin baked into the `apps/miniapp` client (`TOPKA_API_BASE=https://your-domain npm run build:weapp`); not read by the server at runtime. |
+| `TOPKA_API_BASE` | empty | No | Build-time origin baked into the `apps/miniapp` client (`TOPKA_API_BASE=https://your-domain npm run miniapp:build:weapp`); not read by the server at runtime. |
 | `FEISHU_LOGIN_APP_ID` | empty | No | Feishu app id for admin sign-in. |
 | `FEISHU_LOGIN_APP_SECRET` | empty | No | Feishu app secret for admin sign-in. |
 | `ADMIN_FEISHU_UNION_IDS` | empty | No | Comma-separated Feishu union ids that are admins. |

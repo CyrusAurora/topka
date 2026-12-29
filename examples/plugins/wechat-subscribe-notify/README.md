@@ -11,6 +11,7 @@ subscription, so the reader taps the button again to get another morning.
 
 Set the mini-program credentials and the template id on the worker, and load the plugin there:
 
+<!-- doc-test: skip needs your own mini-program credentials -->
 ```bash
 WECHAT_MP_APPID=<mini-program appid>
 WECHAT_MP_SECRET=<mini-program secret>

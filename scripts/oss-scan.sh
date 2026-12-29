@@ -45,13 +45,11 @@ scan() { # label, pcre, extra excluded globs...
   else note ok "$label"; fi
 }
 scan "home/server paths" '(/home/[a-z][\w-]*/|/workspace/|/Users/[A-Za-z])'
-scan "emails (non-example)" '[A-Za-z0-9._%+-]+@(?!(example\.(com|org|net)|noreply\.invalid|users\.noreply\.github\.com)\b)[A-Za-z0-9-]+\.[A-Za-z0-9.-]*[a-z]{2,}' '**/*.svg'
+scan "emails (non-example)" '[A-Za-z0-9._%+-]+@(?!(example\.(com|org|net)|noreply\.invalid|users\.noreply\.github\.com)\b)[A-Za-z0-9-]+\.[A-Za-z0-9.-]*[a-z]{2,}' '**/*.svg' apps/miniapp/package-lock.json
 scan "WeChat AppID" '\bwx[0-9a-f]{16}\b'
 scan "private IPv4" '\b(10\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b' tests/url.test.ts tests/user-keys.test.ts
-# Files that must not be published are named by the deny list (OSS_DENYLIST, below). This generic
-# rule keeps the client form out of the exported tree, comments and migrations included; the READMEs
-# may name it (their phone screenshots show Topka as a mini-program), nothing else.
-scan "client form" '(?i)mini-?program|小程序' README.md README.en.md
+# The public tree now ships the WeChat mini-program client (apps/miniapp) and its self-hosting docs,
+# so naming that client is allowed. The retired private client is still caught by the brand-name scan.
 readme_hits=$(git grep -n -I -P -e '\bthe box\b' -- README.md README.en.md 2>&1); rc=$?
 if [ "$rc" -eq 1 ]; then note ok "the box (READMEs)"
 else note FAIL "the box (READMEs)"; printf '%s\n' "$readme_hits" | cut -c1-160 | sed 's/^/  /' | head -n 20; bad=1; fi

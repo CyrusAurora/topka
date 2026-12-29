@@ -66,7 +66,7 @@ overrides the default `https://api.weixin.qq.com` code-exchange endpoint.)
    `Authorization: Bearer …` (`wx.request` does not keep cookies); signing out
    deletes that session server-side.
 
-The H5 build (`npm run build:h5`) has no `wx.login`: it reads the same bearer
+The H5 build (`npm run miniapp:build:h5`) has no `wx.login`: it reads the same bearer
 token from browser storage if present (paste one in 我的 to sign in), and also
 sends credentials so a same-origin web session cookie works when the H5 build
 is served from the site origin.
@@ -82,8 +82,8 @@ dependency.
 <!-- doc-test: skip needs a network install and your own domain; run it locally -->
 ```bash
 cd apps/miniapp && npm install
-TOPKA_API_BASE=https://your-domain npm run build:weapp
-npm run build:h5   # optional: same-origin H5 demo build, no TOPKA_API_BASE needed
+TOPKA_API_BASE=https://your-domain npm run miniapp:build:weapp
+npm run miniapp:build:h5   # optional: same-origin H5 demo build, no TOPKA_API_BASE needed
 ```
 
 `TOPKA_API_BASE` is baked in at build time (Taro `defineConstants`); empty

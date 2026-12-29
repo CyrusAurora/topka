@@ -40,6 +40,8 @@
     "dev:api": "npm run dev -w @topka/api",
     "dev:worker": "npm run dev -w @topka/worker",
     "dev:web": "npm run dev -w @topka/web",
+    "miniapp:build:weapp": "npm --prefix apps/miniapp run build:weapp",
+    "miniapp:build:h5": "npm --prefix apps/miniapp run build:h5",
     "typecheck": "tsc -p packages/contracts && tsc -p packages/client-core && tsc -p packages/plugin-sdk && tsc -p packages/backend && tsc -p apps/api && tsc -p apps/worker && tsc -p tests && tsc -p examples && npm run typecheck -w @topka/web",
     "eval": "node scripts/eval.ts",
     "test": "node --import ./tests/hermetic-env.ts --test --test-concurrency=1 --test-timeout=120000 \"tests/*.test.ts\"",
