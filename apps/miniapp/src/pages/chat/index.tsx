@@ -413,26 +413,28 @@ export default function ChatPage() {
         <View className="thread-spacer" />
       </View>
 
-      <View className="inputbar">
-        <Input
-          className="chat-input"
-          value={input}
-          focus={focusInput}
-          placeholder={t.chatPlaceholder}
-          confirmType="send"
-          maxlength={500}
-          onInput={(e) => setInput(e.detail.value)}
-          onConfirm={() => void send()}
-          onBlur={() => setFocusInput(false)}
-        />
-        <Text
-          className={`send${input.trim() ? " on" : ""}`}
-          onClick={() => {
-            if (input.trim()) void send();
-          }}
-        >
-          {sending ? "…" : t.send}
-        </Text>
+      <View className="input-dock">
+        <View className="inputbar">
+          <Input
+            className="chat-input"
+            value={input}
+            focus={focusInput}
+            placeholder={t.chatPlaceholder}
+            confirmType="send"
+            maxlength={500}
+            onInput={(e) => setInput(e.detail.value)}
+            onConfirm={() => void send()}
+            onBlur={() => setFocusInput(false)}
+          />
+          <Text
+            className={`send${input.trim() ? " on" : ""}`}
+            onClick={() => {
+              if (input.trim()) void send();
+            }}
+          >
+            {sending ? "…" : t.send}
+          </Text>
+        </View>
       </View>
 
       {showProjects ? (

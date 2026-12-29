@@ -74,7 +74,7 @@ export default function NavBar({
 
   return (
     <View>
-      <View className="navbar">
+      <View className={mode === "tabs" && active === "chat" ? "navbar" : "navbar navbar-guard"}>
         <View
           className="navbar-row"
           style={{
