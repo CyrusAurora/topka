@@ -9,8 +9,8 @@ Plugins are optional. Without `TOPKA_PLUGINS` Topka is complete and makes no cal
 providers you configured.
 
 Plugins are trusted code. They run in the server's process, can read every environment variable and
-can register routes that spend model budget. Only load plugins you control: there is no sandbox, no
-signature check and no remote install.
+can register routes that spend model budget. Only load plugins you control: there is no sandbox and no
+signature check.
 
 ## A first plugin
 
@@ -274,6 +274,60 @@ own environment variables and read them in the plugin; settings are for everythi
 The API, the worker and scripts are separate processes; each loads the list on its own. A plugin
 that fails to load stops the process with the reason, so a broken plugin is never skipped silently.
 A path may be `.ts` (Node.js 24 runs it directly) or a built `.js`.
+
+## Installing third-party plugins
+
+Installing is a two-step inspect-then-confirm flow, so what runs is exactly what was shown:
+
+<!-- doc-test: skip inspecting a plugin contacts the npm registry or a git host -->
+```bash
+npm run plugin -- inspect <npm name[@version] | git+https://...[#ref]>
+npm run plugin -- install <plan id>
+npm run plugin -- list
+npm run plugin -- enable <name>
+npm run plugin -- disable <name>
+npm run plugin -- remove <name>
+```
+
+`inspect` checks the plugin's manifest and `engines.topka` against this Topka version and prints a
+plan with an id; nothing is installed yet. `install <plan id>` installs exactly that plan: a plan is
+single-use and expires after 15 minutes. The admin API offers the same operations (admin session and
+CSRF token required): `GET /api/admin/plugins`; `POST /api/admin/plugins/inspect` with `{spec}`;
+`POST /api/admin/plugins/install` with `{planId}`; `POST /api/admin/plugins/enabled` with
+`{name, enabled}`; `POST /api/admin/plugins/remove` with `{name}`.
+
+Installs run `npm --ignore-scripts` and go to `<TOPKA_DATA_DIR>/plugins` (`/data/plugins` in Docker).
+A git plugin is pinned to the inspected commit and its URL must be `https`. Plugins are trusted
+in-process code, so install only plugins you trust. Installed plugins load at startup of the api and
+the worker, so restart both after installing, enabling, disabling or removing one; one that fails to
+load is skipped and logged. `@topka/plugin-sdk` is not published to npm; installed plugins resolve
+the copy bundled with Topka through a link in the plugins directory.
+
+## Notification plugins: email and Telegram
+
+Two example packages send the same operations alerts as the built-in webhook and Feishu channels,
+including the daily system report; load either on the worker (and on scripts that send alerts):
+
+- [examples/plugins/telegram-notify/](../examples/plugins/telegram-notify/) needs
+  `TELEGRAM_BOT_TOKEN` and a chat id (`TELEGRAM_CHAT_ID`, or the plugin's `chatId` setting).
+  Optional: `TELEGRAM_API_BASE` / `apiBase`, and `TELEGRAM_MAX_PER_HOUR` / `maxPerHour`.
+- [examples/plugins/email-notify/](../examples/plugins/email-notify/) needs an SMTP host
+  (`ALERT_EMAIL_SMTP_HOST` or the `host` setting), a sender (`ALERT_EMAIL_FROM` or `from`) and at
+  least one recipient (`ALERT_EMAIL_TO`, comma-separated, or the `to` setting). Optional:
+  `ALERT_EMAIL_SMTP_PORT` / `port`, `ALERT_EMAIL_SMTP_SECURITY` / `security` (`tls`, `starttls` or
+  `none`; plain `none` is refused except on localhost), `ALERT_EMAIL_SMTP_USER`,
+  `ALERT_EMAIL_SMTP_PASSWORD` and `ALERT_EMAIL_MAX_PER_HOUR`.
+
+Both hold back a repeated text for 30 minutes and cap sends per hour (20 by default).
+
+## Plugin index
+
+`plugins/index.json` is a static index of plugins found in this tree and elsewhere: `format` 1, an
+`updated` date, and `plugins`, where each entry has a `name`, a `description`, and a `source` —
+`{type: "path", path}` inside this tree, `{type: "npm", ...}` or `{type: "git", ...}`.
+`npm run plugin:index-check` validates it: for path entries it reads the package's `package.json`,
+checks that its name matches the entry and that the manifest passes for this Topka version; npm
+entries need a valid package name and git entries an https URL.
 
 ## Testing
 

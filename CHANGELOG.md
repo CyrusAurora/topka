@@ -33,6 +33,17 @@ now plugins written the same way. Nothing changes for readers or for an existing
   source plugin `read()` output is validated at runtime and candidate URLs are checked with
   `assertPublicUrl` at both preview and ingest; `inject` declarations are enforced at runtime; and
   `examples/plugins/changelog-source/` adds a minimal source plugin package example.
+- **Installing third-party plugins**: `npm run plugin -- inspect` checks a plugin from npm or git
+  (manifest and `engines.topka`) and prints a single-use plan that expires after 15 minutes;
+  `install` then installs exactly that plan, and `list`, `enable`, `disable` and `remove` manage
+  installed plugins. The admin API (`/api/admin/plugins…`) offers the same flow. Installs use
+  `npm --ignore-scripts` into `<TOPKA_DATA_DIR>/plugins`; a git source is pinned to the inspected
+  commit and must be https. See [docs/plugins.md](docs/plugins.md).
+- **Email and Telegram alert plugins**: `examples/plugins/email-notify/` (SMTP, with TLS, STARTTLS
+  or localhost-only plain) and `examples/plugins/telegram-notify/` (a Telegram bot chat) are example
+  packages that receive operations alerts, including the daily system report.
+- **Static plugin index**: `plugins/index.json` lists example plugins by name, description and
+  source; `npm run plugin:index-check` validates it against this Topka version.
 
 ## [1.0.3] - 2026-12-05
 

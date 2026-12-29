@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "updated": "2026-12-29",
+  "plugins": [
+    {
+      "name": "topka-plugin-telegram-notify",
+      "description": "Sends operations alerts, including the daily system report, to a Telegram chat.",
+      "author": "Topka",
+      "license": "MIT",
+      "categories": [
+        "notify",
+        "telegram"
+      ],
+      "source": {
+        "type": "path",
+        "path": "examples/plugins/telegram-notify"
+      }
+    },
+    {
+      "name": "topka-plugin-email-notify",
+      "description": "Sends operations alerts, including the daily system report, by SMTP email.",
+      "author": "Topka",
+      "license": "MIT",
+      "categories": [
+        "notify",
+        "email"
+      ],
+      "source": {
+        "type": "path",
+        "path": "examples/plugins/email-notify"
+      }
+    },
+    {
+      "name": "topka-plugin-changelog-example",
+      "description": "Reads a JSON changelog endpoint as a Topka source.",
+      "author": "Topka",
+      "license": "MIT",
+      "categories": [
+        "sources"
+      ],
+      "source": {
+        "type": "path",
+        "path": "examples/plugins/changelog-source"
+      }
+    }
+  ]
+}
