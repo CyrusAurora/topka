@@ -103,4 +103,20 @@ export async function loadPluginList(list: string | undefined, processName: Plug
       throw error;
     }
   }
+  await loadInstalledPlugins(processName, pluginConfig());
+}
+
+/**
+ * Plugins installed by an admin (npm or git) load after TOPKA_PLUGINS. Unlike TOPKA_PLUGINS, one that
+ * fails is logged and skipped, so a broken third-party plugin cannot keep the server from starting.
+ */
+async function loadInstalledPlugins(processName: PluginProcess, configs: Record<string, unknown>): Promise<void> {
+  const { installedPluginDirs } = await import("./plugin-install/index.ts");
+  for (const dir of await installedPluginDirs()) {
+    try {
+      await loadEntry(dir, processName, configs);
+    } catch (error) {
+      log({ level: "error", msg: "installed plugin skipped", plugin: dir, error: (error as Error).message });
+    }
+  }
 }

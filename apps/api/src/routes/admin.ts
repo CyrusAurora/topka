@@ -13,6 +13,8 @@ import { releaseReceipt, requeueFailedArticles, runsOverview } from "@topka/back
 import { listBudgets, replaceContactQr, updateBudget } from "@topka/backend/admin/settings";
 import { createSource, fetchNow, listSources, previewSource, sourceDetail, updateSource } from "@topka/backend/admin/sources";
 import { sql } from "@topka/backend/db";
+import { audit } from "@topka/backend/admin/auth";
+import { confirmInstall, listInstalledPlugins, planInstall, pluginIndex, PluginInstallError, removeInstalledPlugin, setInstalledPluginEnabled } from "@topka/backend/plugin-install/index";
 import { loadContact } from "@topka/backend/site/contact";
 import { sendProblem } from "../http/respond.ts";
 import { LIMITS } from "../http/rate-limit.ts";
@@ -33,6 +35,36 @@ function decodeImage(dataUrl: unknown): Buffer {
 }
 
 export function registerAdmin(app: FastifyInstance) {
+  // Third-party plugins: inspect (manifest + engines check, nothing installed), then confirm that plan.
+  const installCall = async <T>(fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn();
+    } catch (e: unknown) {
+      if (e instanceof PluginInstallError) throw e;
+      throw e;
+    }
+  };
+  app.get("/api/admin/plugins", adminHandler(async () => ({ installed: await listInstalledPlugins(), index: await pluginIndex() })));
+  app.post("/api/admin/plugins/inspect", adminHandler(async (req) => installCall(() => planInstall(body<{ spec?: unknown }>(req).spec))));
+  app.post("/api/admin/plugins/install", adminHandler(async (req, _reply, admin) => installCall(async () => {
+    const installed = await confirmInstall(body<{ planId?: unknown }>(req).planId);
+    await audit(actorOf(admin), "plugin.install", "plugin:" + installed.name, null, null, { version: installed.version, source: installed.source });
+    return { installed, restartRequired: true };
+  })));
+  app.post("/api/admin/plugins/enabled", adminHandler(async (req, _reply, admin) => installCall(async () => {
+    const name = String(body<{ name?: unknown }>(req).name ?? "");
+    const enabled = body<{ enabled?: unknown }>(req).enabled === true;
+    const p = await setInstalledPluginEnabled(name, enabled);
+    await audit(actorOf(admin), enabled ? "plugin.enable" : "plugin.disable", "plugin:" + name, null, null, { enabled });
+    return { plugin: p, restartRequired: true };
+  })));
+  app.post("/api/admin/plugins/remove", adminHandler(async (req, _reply, admin) => installCall(async () => {
+    const name = String(body<{ name?: unknown }>(req).name ?? "");
+    const p = await removeInstalledPlugin(name);
+    await audit(actorOf(admin), "plugin.remove", "plugin:" + name, null, { version: p.version }, null);
+    return { removed: p.name, restartRequired: true };
+  })));
+
   // Sources (F18)
   app.get("/api/admin/sources", adminHandler(async (req) => {
     const f = q(req);

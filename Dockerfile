@@ -4,7 +4,7 @@ FROM node:26-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da
 WORKDIR /app
 # pg_dump for the optional database backups (Debian's client matches the PostgreSQL 17 server in compose).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends postgresql-client ca-certificates \
+ && apt-get install -y --no-install-recommends postgresql-client ca-certificates git \
  && rm -rf /var/lib/apt/lists/*
 
 # The web bundle is plain JavaScript, the same for every architecture: build it once, natively on the

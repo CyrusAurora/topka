@@ -42,6 +42,7 @@ copies it and fills the random secrets. Variables marked **required** must be se
 | `DATABASE_URL` | `postgres://127.0.0.1:5432/topka` | No | PostgreSQL connection string (`postgres://user:password@host:5432/db`). |
 | `DATABASE_POOL_MAX` | `10` | No | Maximum pooled connections. |
 | `TOPKA_DATA_DIR` | `.data` | No | Directory for assets and exported snapshots (`today:export` writes to `<dir>/snapshots` by default). Docker sets it to `/data`. |
+| `TOPKA_PLUGIN_REGISTRY` | npm's configured registry | No | Registry used to inspect and install third-party plugins from npm. |
 | `TOPKA_CREDENTIALS_DIR` | empty | No | Optional directory of per-group dotenv files (`models.env`, `collectors.env`, `integrations.env`, `auth.env`). |
 
 ## Models

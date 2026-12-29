@@ -63,8 +63,12 @@ export function adminHandler(fn: AdminHandler) {
         const detail = error.issues.slice(0, 5).map((i) => `${i.path.join(".") || "(body)"}: ${i.message}`).join("; ");
         return sendProblem(req, reply, { status: 400, code: "invalid_request", detail: detail.slice(0, 300) });
       }
-      if ((error as { statusCode?: number }).statusCode === 400 || error instanceof SyntaxError) {
+      const status = (error as { statusCode?: number }).statusCode;
+      if (status === 400 || error instanceof SyntaxError) {
         return sendProblem(req, reply, { status: 400, code: "invalid_request", detail: String((error as Error).message).slice(0, 300) });
+      }
+      if (error instanceof Error && error.name === "PluginInstallError" && status && status >= 400 && status < 600) {
+        return sendProblem(req, reply, { status, code: status === 404 ? "not_found" : "plugin_install_refused", detail: error.message.slice(0, 300) });
       }
       // A source preview/fetch that the far end refused (bad feed URL, 404, blocked address) is not our fault.
       if (error instanceof FetchError) return sendProblem(req, reply, { status: 422, code: "fetch_failed", detail: error.message.slice(0, 300) });
