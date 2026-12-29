@@ -5,9 +5,9 @@
 import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkManifest, type PluginManifest } from "@topka/plugin-sdk/manifest";
 import { config } from "../config.ts";
@@ -153,8 +153,14 @@ async function inspectNpm(p: Extract<Parsed, { type: "npm" }>, spec: string, wor
   const packed = JSON.parse(out) as Array<{ filename: string; version: string }>;
   const file = packed[0]?.filename;
   if (!file || !/^[\w.@+-]+\.tgz$/.test(file)) throw new PluginInstallError("npm pack did not produce a tarball.", 502);
-  await run("tar", ["-xzf", join(work, file), "-C", work, "package/package.json"], work);
-  const pkgText = await readFile(join(work, "package", "package.json"), "utf8");
+  await run("tar", ["-xzf", join(work, file), "--no-same-owner", "--no-same-permissions", "-C", work, "package/package.json"], work);
+  const workReal = await realpath(work);
+  const pkgDirStat = await lstat(join(work, "package"));
+  const pkgFileStat = await lstat(join(work, "package", "package.json"));
+  if (pkgDirStat.isSymbolicLink() || pkgFileStat.isSymbolicLink()) throw new PluginInstallError("The package archive contains a symlink for package.json.");
+  const pkgReal = await realpath(join(work, "package", "package.json"));
+  if (!pkgReal.startsWith(workReal + sep)) throw new PluginInstallError("The package archive path escapes its root.");
+  const pkgText = await readFile(pkgReal, "utf8");
   return {
     source: { type: "npm", spec, location: registry, resolved: packed[0]!.version },
     pkgText,
@@ -167,7 +173,7 @@ async function inspectGit(p: Extract<Parsed, { type: "git" }>, spec: string, wor
   const repo = join(work, "repo");
   const gitOpts = ["-c", "core.hooksPath=/dev/null", "-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never"];
   await run("git", [...gitOpts, "clone", "--quiet", "--no-recurse-submodules", ...(p.ref && !/^[0-9a-f]{40}$/i.test(p.ref) ? ["--branch", p.ref] : []), "--", p.url, repo], work);
-  if (p.ref && /^[0-9a-f]{40}$/i.test(p.ref)) await run("git", [...gitOpts, "checkout", "--quiet", p.ref], repo);
+  if (p.ref && /^[0-9a-f]{40}$/i.test(p.ref)) await run("git", [...gitOpts, "checkout", "--detach", "--quiet", p.ref, "--"], repo);
   const commit = (await run("git", ["rev-parse", "HEAD"], repo)).trim();
   const pkgText = await readFile(join(repo, "package.json"), "utf8").catch(() => {
     throw new PluginInstallError("The git repository has no package.json at its root.");
@@ -281,32 +287,46 @@ export async function confirmInstall(planId: unknown): Promise<InstalledPlugin> 
   try {
     let stagedDir: string;
     if (plan.source.type === "npm") {
+      await assertPublicUrl(plan.source.location, config.allowPrivateNetworkFetch);
       await writeFile(join(staging, "package.json"), JSON.stringify({ name: "topka-plugin-staging", private: true, version: "0.0.0" }));
-      await run("npm", ["install", name + "@" + plan.source.resolved, "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund", "--registry", plan.source.location], staging);
+      await run("npm", ["install", name + "@" + plan.source.resolved, "--ignore-scripts", "--omit=dev", "--install-strategy=nested", "--no-audit", "--no-fund", "--registry", plan.source.location], staging);
       stagedDir = join(staging, "node_modules", name);
     } else {
       const repo = join(staging, "repo");
       const gitOpts = ["-c", "core.hooksPath=/dev/null", "-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never"];
       await assertPublicUrl(plan.source.location, config.allowPrivateNetworkFetch);
       await run("git", [...gitOpts, "clone", "--quiet", "--no-recurse-submodules", "--", plan.source.location, repo], staging);
-      await run("git", [...gitOpts, "checkout", "--quiet", plan.source.resolved], repo);
+      await run("git", [...gitOpts, "checkout", "--detach", "--quiet", plan.source.resolved, "--"], repo);
       const head = (await run("git", ["rev-parse", "HEAD"], repo)).trim();
       if (head !== plan.source.resolved) throw new PluginInstallError("The git checkout is not the inspected commit.");
       await rm(join(repo, ".git"), { recursive: true, force: true });
       const pkg = JSON.parse(await readFile(join(repo, "package.json"), "utf8")) as { dependencies?: object };
       if (pkg.dependencies && Object.keys(pkg.dependencies).length) {
-        await run("npm", ["install", "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund"], repo);
+        const registry = await registryUrl(repo);
+        await assertPublicUrl(registry, config.allowPrivateNetworkFetch);
+        await run("npm", ["install", "--ignore-scripts", "--omit=dev", "--no-audit", "--no-fund", "--registry", registry], repo);
       }
       stagedDir = repo;
     }
 
-    const pkgText = await readFile(join(stagedDir, "package.json"), "utf8");
+    const stagedReal = await realpath(stagedDir);
+    const pkgPath = join(stagedDir, "package.json");
+    if ((await lstat(pkgPath)).isSymbolicLink() || !(await realpath(pkgPath)).startsWith(stagedReal + sep)) {
+      throw new PluginInstallError("The plugin package.json escapes the plugin directory.");
+    }
+    const pkgText = await readFile(pkgPath, "utf8");
     if (sha256(pkgText) !== plan.packageJsonSha256) throw new PluginInstallError("The plugin changed since it was inspected. Inspect it again.", 409);
     const check = checkManifest(JSON.parse(pkgText), topkaVersion());
     if (!check.ok) throw new PluginInstallError("Not a usable plugin: " + check.problems.join("; "));
+    const entryReal = await realpath(join(stagedDir, check.manifest.topka.plugin.entry)).catch(() => null);
+    if (!entryReal || !entryReal.startsWith(stagedReal + sep)) {
+      throw new PluginInstallError("The plugin entry file is missing or escapes the plugin directory.");
+    }
 
     const rel = join("packages", safeDirName(name));
-    const dest = join(pluginsRoot(), rel);
+    const packagesBase = resolve(pluginsRoot(), "packages");
+    const dest = resolve(pluginsRoot(), rel);
+    if (!dest.startsWith(packagesBase + sep)) throw new PluginInstallError("Invalid plugin directory.");
     await mkdir(dirname(dest), { recursive: true });
     const backup = dest + ".old-" + process.pid;
     if (existsSync(dest)) await rename(dest, backup);
@@ -350,8 +370,11 @@ export async function removeInstalledPlugin(name: string): Promise<InstalledPlug
   const state = await readState();
   const p = state.find((x) => x.name === name);
   if (!p) throw new PluginInstallError("No installed plugin named " + name + ".", 404);
+  const packagesBase = resolve(pluginsRoot(), "packages");
+  const target = resolve(pluginsRoot(), p.dir);
+  if (!target.startsWith(packagesBase + sep)) throw new PluginInstallError("Invalid plugin directory.");
   await writeState(state.filter((x) => x.name !== name));
-  await rm(join(pluginsRoot(), p.dir), { recursive: true, force: true });
+  await rm(target, { recursive: true, force: true });
   return p;
 }
 

@@ -16,6 +16,7 @@ import { isValidLocale } from "@topka/backend/accounts/locale";
 import { sql } from "@topka/backend/db";
 import { sendProblem } from "../http/respond.ts";
 import { LIMITS } from "../http/rate-limit.ts";
+import { readerOf } from "./wechat-mp.ts";
 
 /** Sign-in and registration share one per-client window (master design 3.5: 10 per IP per minute). */
 const RATE_PER_MINUTE = 10;
@@ -159,7 +160,7 @@ export function registerAccounts(app: FastifyInstance) {
 
   app.get("/api/auth/me", async (req, reply) => {
     reply.header("Cache-Control", "no-store");
-    const user = await resolveSession(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+    const user = await readerOf(req);
     if (!user) return sendProblem(req, reply, { status: 401, code: "unauthorized", detail: "请先登录。" });
     return { user: userBody(user) };
   });
@@ -168,7 +169,7 @@ export function registerAccounts(app: FastifyInstance) {
   // Changing either never rewrites an already-fixed issue row; the next fix follows the new zone.
   app.patch("/api/auth/me", async (req, reply) => {
     reply.header("Cache-Control", "no-store");
-    const user = await resolveSession(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+    const user = await readerOf(req);
     if (!user) return sendProblem(req, reply, { status: 401, code: "unauthorized", detail: "请先登录。" });
     const b = bodyOf(req);
     const hasTimezone = "timezone" in b;

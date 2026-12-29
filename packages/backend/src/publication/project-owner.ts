@@ -9,8 +9,12 @@ export interface OwnedProject {
   ownerId: string;
   target: string;
   purpose: string;
+  focus: string;
+  exclusions: string;
   currentRevision: number;
   status: string;
+  createdAt: Date;
+  sourceCount: number;
 }
 
 export type ProjectAccess = { kind: "ok"; project: OwnedProject } | { kind: "not-found" };
@@ -18,7 +22,8 @@ export type ProjectAccess = { kind: "ok"; project: OwnedProject } | { kind: "not
 /** `projectId` is the derived id or the short slug; either way only the owner gets an answer. */
 export async function requireProjectOwner(userId: string, projectId: string, db: Db = sql): Promise<ProjectAccess> {
   const [row] = await db<OwnedProject[]>`
-    SELECT id, slug, owner_id AS "ownerId", target, purpose, current_revision AS "currentRevision", status
+    SELECT id, slug, owner_id AS "ownerId", target, purpose, focus, exclusions, current_revision AS "currentRevision", status, created_at AS "createdAt",
+           (SELECT count(*)::int FROM project_sources ps WHERE ps.project_id = tracking_projects.id AND NOT ps.paused) AS "sourceCount"
     FROM tracking_projects WHERE (id = ${projectId} OR slug = ${projectId}) AND owner_id = ${userId}`;
   return row ? { kind: "ok", project: row } : { kind: "not-found" };
 }
@@ -26,6 +31,7 @@ export async function requireProjectOwner(userId: string, projectId: string, db:
 /** The caller's own projects, newest first — the same owner filter the gate enforces, one place. */
 export async function listOwnedProjects(ownerId: string, db: Db = sql): Promise<OwnedProject[]> {
   return db<OwnedProject[]>`
-    SELECT id, slug, owner_id AS "ownerId", target, purpose, current_revision AS "currentRevision", status
+    SELECT id, slug, owner_id AS "ownerId", target, purpose, focus, exclusions, current_revision AS "currentRevision", status, created_at AS "createdAt",
+           (SELECT count(*)::int FROM project_sources ps WHERE ps.project_id = tracking_projects.id AND NOT ps.paused) AS "sourceCount"
     FROM tracking_projects WHERE owner_id = ${ownerId} ORDER BY created_at DESC, id`;
 }

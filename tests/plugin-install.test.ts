@@ -27,25 +27,30 @@ function pluginPkg(name: string, engines = "^1.0.3", extra: Record<string, unkno
 }
 const pluginCode = "export default { name: 'installed-demo', inject: ['notify'], apply() {} };\n";
 
-// --- tar helper (ustar, one file) ---
-function tarOne(path: string, content: string): Buffer {
-  const data = Buffer.from(content);
-  const h = Buffer.alloc(512);
-  h.write(path, 0);
-  h.write("0000644\0", 100);
-  h.write("0000000\0", 108);
-  h.write("0000000\0", 116);
-  h.write(data.length.toString(8).padStart(11, "0") + "\0", 124);
-  h.write("00000000000\0", 136);
-  h.write("        ", 148);
-  h.write("0", 156);
-  h.write("ustar\0", 257);
-  h.write("00", 263);
-  let sum = 0;
-  for (const b of h) sum += b;
-  h.write(sum.toString(8).padStart(6, "0") + "\0 ", 148);
-  const pad = Buffer.alloc((512 - (data.length % 512)) % 512);
-  return Buffer.concat([h, data, pad, Buffer.alloc(1024)]);
+// --- tar helper (ustar, multiple files) ---
+function tarFiles(files: Array<[string, string]>): Buffer {
+  const parts: Buffer[] = [];
+  for (const [filePath, content] of files) {
+    const data = Buffer.from(content);
+    const h = Buffer.alloc(512);
+    h.write(filePath, 0);
+    h.write("0000644\0", 100);
+    h.write("0000000\0", 108);
+    h.write("0000000\0", 116);
+    h.write(data.length.toString(8).padStart(11, "0") + "\0", 124);
+    h.write("00000000000\0", 136);
+    h.write("        ", 148);
+    h.write("0", 156);
+    h.write("ustar\0", 257);
+    h.write("00", 263);
+    let sum = 0;
+    for (const b of h) sum += b;
+    h.write(sum.toString(8).padStart(6, "0") + "\0 ", 148);
+    const pad = Buffer.alloc((512 - (data.length % 512)) % 512);
+    parts.push(h, data, pad);
+  }
+  parts.push(Buffer.alloc(1024));
+  return Buffer.concat(parts);
 }
 
 // --- local npm registry ---
@@ -56,7 +61,7 @@ const registry = http.createServer((req, res) => {
     const pkg = packages.get(url.slice("/tarballs/".length).replace(/\.tgz$/, ""));
     if (!pkg) return void res.writeHead(404).end();
     res.writeHead(200, { "content-type": "application/octet-stream" });
-    return void res.end(gzipSync(tarOne("package/package.json", JSON.stringify(pkg))));
+    return void res.end(gzipSync(tarFiles([["package/package.json", JSON.stringify(pkg)], ["package/index.mjs", pluginCode]])));
   }
   const name = url.slice(1);
   const pkg = packages.get(name);

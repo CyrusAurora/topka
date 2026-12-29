@@ -285,3 +285,11 @@ test("the plugin index in this tree passes, and an incompatible engines range fa
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("email-notify refuses angle brackets in envelope addresses", async () => {
+  const { sendSmtp } = await import("../examples/plugins/email-notify/src/index.ts");
+  const okFrom = await sendSmtp({ host: "127.0.0.1", port: 2525, security: "none", from: "a@example.com> NOTIFY=NEVER", to: ["b@example.com"], text: "hi" });
+  const okTo = await sendSmtp({ host: "127.0.0.1", port: 2525, security: "none", from: "a@example.com", to: ["b@example.com> ORCPT=x"], text: "hi" });
+  assert.equal(okFrom, false);
+  assert.equal(okTo, false);
+});

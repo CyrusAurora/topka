@@ -49,6 +49,10 @@ test("login: unbound OpenID needs binding; createAccount opens an account; the r
   assert.equal(me.statusCode, 200, me.body);
   assert.equal(/"score"/.test(me.body), false, "no internal scores");
 
+  const profile = await app.inject({ method: "GET", url: "/api/auth/me", headers: { authorization: "Bearer " + token } });
+  assert.equal(profile.statusCode, 200, profile.body);
+  assert.equal(profile.json().user.locale, "zh-CN");
+
   const again = await post("/api/auth/wechat-mp", { code: "code-a" });
   assert.equal(again.json().status, "signed_in");
   assert.equal(again.json().created, false);

@@ -28,8 +28,9 @@ export interface SmtpOptions {
   timeoutMs?: number;
 }
 
-const hasCrlf = (value: string): boolean => /[\r\n]/.test(value);
-const isLocalHost = (host: string): boolean => host.toLowerCase() === "localhost" || host === "127.0.0.1";
+const hasCrlf = (value: string): boolean => /[\r\n\0]/.test(value);
+const hasUnsafeAddr = (value: string): boolean => /[\r\n\0<>]/.test(value);
+const isLocalHost = (host: string): boolean => host.toLowerCase() === "localhost" || host === "127.0.0.1" || host === "::1";
 
 /** RFC 2047 encoded-word for a subject that is not plain ASCII; ASCII goes out as is. */
 function encodeSubject(subject: string): string {
@@ -38,7 +39,7 @@ function encodeSubject(subject: string): string {
 
 /** Builds the RFC 5322 message (base64 body, CRLF endings), or null when a header would be injected. */
 function buildMessage(from: string, to: string[], text: string, now: number, subjectOverride?: string): string | null {
-  if (hasCrlf(from) || to.some(hasCrlf)) return null;
+  if (hasUnsafeAddr(from) || to.some(hasUnsafeAddr)) return null;
   const firstLine = text.split(/\r\n|\n|\r/)[0] ?? "";
   const rawSubject = Array.from(subjectOverride ?? firstLine).slice(0, 120).join("");
   if (hasCrlf(rawSubject)) return null;
@@ -210,7 +211,7 @@ export async function sendSmtp(options: SmtpOptions, rawMessage?: string): Promi
   if (!host || !from || !to.length || !message) return false;
   if (security !== "tls" && security !== "starttls" && security !== "none") return false;
   if (security === "none" && !isLocalHost(host)) return false;
-  if (hasCrlf(from) || to.some(hasCrlf)) return false;
+  if (hasUnsafeAddr(from) || to.some(hasUnsafeAddr)) return false;
 
   const conn = new SmtpConnection();
   const servername = net.isIP(host) ? undefined : host;
