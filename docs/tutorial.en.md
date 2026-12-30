@@ -82,7 +82,7 @@ curl -s "http://$(docker compose port web 3000)/api/health"
 ```
 
 ```text
-{"app":"topka","version":"1.0.1","ok":true,"db":"ok","ms":1,"release":"1.0.1"}
+{"app":"topka","version":"1.1.0","ok":true,"db":"ok","ms":1,"release":"1.1.0"}
 ```
 
 Right after start the answer can be `api unavailable` or empty; wait a few seconds.

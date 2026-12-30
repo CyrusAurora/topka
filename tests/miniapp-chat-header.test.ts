@@ -7,7 +7,7 @@ import { test } from "node:test";
 const css = readFileSync(new URL("../apps/miniapp/src/app.scss", import.meta.url), "utf8");
 const chat = readFileSync(new URL("../apps/miniapp/src/pages/chat/index.tsx", import.meta.url), "utf8");
 function rule(selector: string): string {
-  const escaped = selector.replace(/[.:>]/g, "\\$&");
+  const escaped = selector.replace(/[.*+?^$\{}()|\]\\]/g, "\\$&");
   const m = new RegExp("(?:^|\\n)" + escaped + "\\s*\\{([^}]*)\\}").exec(css);
   assert.ok(m, "missing CSS rule " + selector);
   return m[1]!;

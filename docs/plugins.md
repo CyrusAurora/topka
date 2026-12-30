@@ -249,7 +249,7 @@ Each entry is one of:
     "name": "topka-plugin-changelog",
     "version": "0.1.0",
     "type": "module",
-    "engines": { "topka": "^1.0.3" },
+    "engines": { "topka": "^1.1.0" },
     "topka": { "plugin": { "entry": "src/index.ts", "processes": ["api", "worker"] } },
     "dependencies": { "@topka/plugin-sdk": "file:../topka/packages/plugin-sdk" }
   }

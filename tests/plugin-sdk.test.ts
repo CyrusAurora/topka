@@ -196,13 +196,13 @@ const manifest = (over: Record<string, unknown> = {}) => ({
 });
 
 test("a manifest names its entry and the Topka versions it works with", () => {
-  const ok = checkManifest(manifest({ topka: { plugin: { entry: "dist/index.js", processes: ["worker"] } } }), "1.0.3");
+  const ok = checkManifest(manifest({ topka: { plugin: { entry: "dist/index.js", processes: ["worker"] } } }), "1.1.0");
   assert.equal(ok.ok, true);
   assert.deepEqual(ok.ok && ok.manifest.topka.plugin.processes, ["worker"]);
   assert.equal(checkManifest(manifest(), "1.1.0").ok, true);
   assert.equal(checkManifest(manifest({ engines: { topka: ">=1.1.0-0" } }), "1.1.0-rc.1").ok, true, "pre-releases count");
 
-  const problems = (pkg: unknown, version = "1.0.3") => {
+  const problems = (pkg: unknown, version = "1.1.0") => {
     const r = checkManifest(pkg, version);
     return r.ok ? [] : r.problems;
   };

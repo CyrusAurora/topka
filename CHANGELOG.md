@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-30
+
 Plugins get one package to build on, and Topka's own sources, model providers and alert channels are
 now plugins written the same way. Nothing changes for readers or for an existing deployment.
 
@@ -56,6 +58,11 @@ now plugins written the same way. Nothing changes for readers or for an existing
   only when WeChat login is enabled), valid 10 minutes, and enters it in the mini-program; the
   `examples/plugins/wechat-subscribe-notify` plugin sends the morning reminder from the worker.
   See [docs/miniapp.md](docs/miniapp.md).
+
+- **Container images**: newer builds of the Node, PostgreSQL, Ollama and RSSHub images, pinned by
+  digest.
+- **Plugin installation**: creating the installed plugins' root `package.json` no longer risks
+  overwriting a file created at the same time.
 
 ## [1.0.3] - 2026-12-05
 
@@ -146,6 +153,9 @@ picks up to three items from your own sources, each linked to the original.
 - **Signed releases**: release files and the image carry SLSA Build L3 provenance, GitHub
   attestations and SBOMs (docs/release.md).
 
-[Unreleased]: https://github.com/CyrusAurora/topka/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/CyrusAurora/topka/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/CyrusAurora/topka/compare/v1.0.3...v1.1.0
+[1.0.3]: https://github.com/CyrusAurora/topka/compare/v1.0.2...v1.0.3
+[1.0.2]: https://github.com/CyrusAurora/topka/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/CyrusAurora/topka/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/CyrusAurora/topka/releases/tag/v1.0.0

@@ -1,6 +1,6 @@
 {
   "name": "topka-miniapp",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "private": true,
   "description": "Topka WeChat mini-program client (Taro 4 + React). Isolated install: not part of the root npm workspaces.",
   "scripts": {

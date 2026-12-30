@@ -7,8 +7,9 @@ so a release is a person following these steps, not a button.
 
 ## 1. Bump the version
 
-The version lives in seven `package.json` files: the root and the six workspaces
-(`apps/api`, `apps/web`, `apps/worker`, `packages/backend`, `packages/contracts`, `industry`).
+The version lives in ten `package.json` files: the root and the nine apps and packages
+(`apps/api`, `apps/miniapp`, `apps/web`, `apps/worker`, `packages/backend`, `packages/client-core`,
+`packages/contracts`, `packages/plugin-sdk`, `industry`).
 They must all carry the same value — `npm sbom` refuses to build the bill of materials while any
 workspace package has no `version`. From the repository root:
 
@@ -24,6 +25,10 @@ grep -H '"version"' package.json apps/*/package.json packages/*/package.json ind
 The lockfile repeats each workspace's `version`, so refresh it in the same commit with
 `npm install --package-lock-only --no-audit --no-fund` (it must change only those `version` lines),
 then confirm `npm ci` passes.
+
+The mini-program has its own lockfile: run
+`npm install --prefix apps/miniapp --package-lock-only --no-audit --no-fund` and check that it changes
+only the Topka and client-core `version` lines.
 
 Dependabot does not update the container images. Bump every registry image in `docker-compose.yml`
 (PostgreSQL, Caddy, Ollama, RSSHub) and the `node` base image in the `Dockerfile`: each is pinned as

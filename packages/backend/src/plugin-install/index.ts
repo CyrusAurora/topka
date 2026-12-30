@@ -334,7 +334,11 @@ async function linkSdk(dir: string): Promise<void> {
 async function ensureRootPackage(): Promise<void> {
   await mkdir(pluginsRoot(), { recursive: true });
   const pkg = join(pluginsRoot(), "package.json");
-  if (!existsSync(pkg)) await writeFile(pkg, JSON.stringify({ name: "topka-installed-plugins", private: true, version: "0.0.0" }, null, 2) + "\n");
+  try {
+    await writeFile(pkg, JSON.stringify({ name: "topka-installed-plugins", private: true, version: "0.0.0" }, null, 2) + "\n", { flag: "wx" });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+  }
   await linkSdk(pluginsRoot());
 }
 

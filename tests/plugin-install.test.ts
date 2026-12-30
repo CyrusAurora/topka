@@ -23,7 +23,7 @@ const inst = await import("@topka/backend/plugin-install/index");
 const work = await mkdtemp(join(tmpdir(), "topka-plugin-src-"));
 const marker = join(work, "SCRIPT_RAN");
 
-function pluginPkg(name: string, engines = "^1.0.3", extra: Record<string, unknown> = {}) {
+function pluginPkg(name: string, engines = "^1.1.0", extra: Record<string, unknown> = {}) {
   return { name, version: "0.1.0", type: "module", engines: { topka: engines }, topka: { plugin: { entry: "index.mjs", processes: ["worker"] } }, scripts: { postinstall: "touch " + marker, prepare: "touch " + marker }, ...extra };
 }
 const pluginCode = "export default { name: 'installed-demo', inject: ['notify'], apply() {} };\n";
@@ -259,7 +259,7 @@ test("regression (issue 1): installed enabled plugin loads when TOPKA_PLUGINS is
 test("regression (issue 3): plugin declaring @topka/plugin-sdk in dependencies installs cleanly", async () => {
   packages.set(
     "topka-plugin-with-sdk",
-    pluginPkg("topka-plugin-with-sdk", "^1.0.3", {
+    pluginPkg("topka-plugin-with-sdk", "^1.1.0", {
       dependencies: { "@topka/plugin-sdk": "file:../topka/packages/plugin-sdk" },
     }),
   );
@@ -278,8 +278,8 @@ test("regression (issue 3): plugin declaring @topka/plugin-sdk in dependencies i
 test("regression (issue 4): tampered planned npm tarball is rejected by tarballSha256", async () => {
   const plan = await inst.planInstall("topka-plugin-demo");
   const tgzPath = join(dataDir, "plugins", ".plans", plan.id + ".tgz");
-  assert.equal(existsSync(tgzPath), true, "plan saves verified tarball");
   const origBytes = await readFile(tgzPath);
+  assert.ok(origBytes.length > 0, "plan saves verified tarball");
   const tampered = Buffer.from(origBytes);
   tampered[tampered.length - 1] = tampered[tampered.length - 1]! ^ 0xff;
   await writeFile(tgzPath, tampered);
@@ -287,4 +287,24 @@ test("regression (issue 4): tampered planned npm tarball is rejected by tarballS
     () => inst.confirmInstall(plan.id),
     /changed before install/,
   );
+});
+
+test("install creates the plugins root package once and preserves an existing one", async () => {
+  const rootPkg = join(dataDir, "plugins", "package.json");
+  const original = await readFile(rootPkg, "utf8").catch(() => null);
+  try {
+    await rm(rootPkg);
+    await inst.confirmInstall((await inst.planInstall("topka-plugin-demo")).id);
+    assert.deepEqual(JSON.parse(await readFile(rootPkg, "utf8")), { name: "topka-installed-plugins", private: true, version: "0.0.0" });
+    await inst.removeInstalledPlugin("topka-plugin-demo");
+
+    const custom = JSON.stringify({ name: "topka-installed-plugins", private: true, version: "0.0.0", description: "keep me" }) + "\n";
+    await writeFile(rootPkg, custom);
+    await inst.confirmInstall((await inst.planInstall("topka-plugin-demo")).id);
+    assert.equal(await readFile(rootPkg, "utf8"), custom);
+    await inst.removeInstalledPlugin("topka-plugin-demo");
+  } finally {
+    if (original === null) await rm(rootPkg, { force: true });
+    else await writeFile(rootPkg, original);
+  }
 });
