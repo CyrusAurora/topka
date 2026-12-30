@@ -1,5 +1,6 @@
 // Web list pages: HTML with selectors, Markdown through Jina Reader, and Docusaurus changelogs.
-import * as cheerio from "cheerio";
+import type * as cheerio from "cheerio";
+import { loadHtml } from "../lib/html-parse.ts";
 import { guardedFetch } from "../lib/http-fetch.ts";
 import { config } from "../config.ts";
 import { SITE } from "@topka/industry/site";
@@ -155,7 +156,7 @@ export function fromMarkdown(md: string, base: string, source: SourceRow): Candi
 
 export function fromHtml(html: string, base: string, source: SourceRow): Candidate[] {
   const c = source.config;
-  const $ = cheerio.load(html);
+  const $ = loadHtml(html);
   const out: Candidate[] = [];
   const seen = new Set<string>();
   const listing = String(c.url ?? base).replace(JINA_PREFIX, "");
@@ -212,7 +213,7 @@ const WATCH_ASSET = /\.(png|jpe?g|svg|css|js|ico|webp|xml)(\?|$)/i;
  * collector's page watch, so its sources move here without losing what it found.
  */
 export function fromPageWatch(html: string, base: string, source: SourceRow): Candidate[] {
-  const $ = cheerio.load(html);
+  const $ = loadHtml(html);
   const host = new URL(base).host;
   const max = Number(source.config.watchMaxLinks ?? 40);
   const out: Candidate[] = [];
@@ -244,7 +245,7 @@ function headingDate(title: string, utcOffset = "+08:00"): Date | null | undefin
 }
 
 function fromDocusaurusChangelog(html: string, base: string, source: SourceRow): Candidate[] {
-  const $ = cheerio.load(html);
+  const $ = loadHtml(html);
   const out: Candidate[] = [];
   // A date heading is no update itself: it dates the updates under it, up to the next h2.
   let sectionDate: Date | null = null;
@@ -395,7 +396,10 @@ export async function fetchDetail(url: string, source: SourceRow, need: DetailNe
       }
     }
   }
-  const $ = html === null ? null : cheerio.load(html);
+  let $: cheerio.CheerioAPI | null = null;
+  if (html !== null) {
+    try { $ = loadHtml(html); } catch { /* a hostile detail page loses its metadata, not the item */ }
+  }
 
   let publishedAt: Date | null = null;
   const dateText = dateInJina ? jina : html;

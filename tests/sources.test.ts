@@ -14,6 +14,7 @@ import { fetchRss } from "@topka/backend/sources/rss";
 import { fetchJsonList } from "@topka/backend/sources/json-list";
 import { noiseFiltered } from "@topka/backend/sources/collect";
 import { unsupportedConfig } from "@topka/backend/sources/config-keys";
+import { htmlDepth, loadHtml, stripLoneSurrogates } from "@topka/backend/lib/html-parse";
 
 const source = (config: Record<string, unknown>) => ({ id: "test-list", config }) as never;
 
@@ -197,6 +198,22 @@ test("hidden page parts are dropped whole, and a news page's closing blocks are 
   const article = "<p>MongoDB’s shares dropped by more than 17%.</p><h2>Topics</h2><p>More on the deal.</p><p>Subscribe to our plan to get the API.</p>";
   assert.equal(trimTrailingChrome(`${article}<p>Topics</p><p>Subscribe for the industry’s biggest tech news</p><h2>Latest in AI</h2>`), article);
   assert.equal(trimTrailingChrome(article), article);
+});
+
+test("hostile HTML fails its own item, not the parser", () => {
+  // Two consecutive low surrogates crash parse5 < 8.1.1 (GHSA-wp8c-jm64-5g84); they arrive
+  // through JSON bodies, where a feed can carry them literally.
+  assert.equal(stripLoneSurrogates("a\uDC00\uDC00b\uD800c"), "a��b�c");
+  assert.equal(loadHtml("<p>x\uDC00\uDC00y</p>").text().trim(), "x��y");
+  // A valid pair is untouched.
+  assert.equal(stripLoneSurrogates("\uD83D\uDE00"), "\uD83D\uDE00");
+  // Depth is refused before the recursive parser sees it; void tags and script text do not count.
+  assert.equal(htmlDepth("<div><p>x<br><img src=a></p><script>if (a<b) {}</script></div>"), 2);
+  const deep = "<div>".repeat(600) + "x" + "</div>".repeat(600);
+  assert.throws(() => loadHtml(deep), /nested over/);
+  assert.throws(() => fromHtml(deep, "https://example.org/", source({ url: "https://example.org/" })), /nested over/);
+  // A hostile body keeps its words as plain text instead of failing the whole feed.
+  assert.equal(sanitizeBody(deep), "<p>x</p>");
 });
 
 test("noise words match whatever their case", () => {

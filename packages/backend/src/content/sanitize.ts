@@ -1,6 +1,6 @@
 // One body representation for the web page, Markdown export and full RSS: whitelisted HTML.
 // External HTML is never executed; images keep their original src and are signed at read time.
-import * as cheerio from "cheerio";
+import { htmlDepth, loadHtml, MAX_HTML_CHARS, MAX_HTML_DEPTH } from "../lib/html-parse.ts";
 import sanitizeHtml from "sanitize-html";
 
 const ALLOWED_TAGS = [
@@ -19,7 +19,7 @@ const PROMO_CLASS = /(?:^|[-_])promo(?:$|[-_])/i;
  */
 function dropPromotions(html: string): string {
   if (!/promo/i.test(html)) return html;
-  const $ = cheerio.load(html, null, false);
+  const $ = loadHtml(html, true);
   $("[class]")
     .filter((_, el) => ($(el).attr("class") ?? "").split(/\s+/).some((c) => PROMO_CLASS.test(c)))
     .remove();
@@ -40,7 +40,16 @@ const DROP_WHOLE = [
 ];
 
 export function sanitizeBody(html: string, baseUrl?: string): string {
-  const cleaned = sanitizeHtml(dropPromotions(html), {
+  let promoted: string;
+  try {
+    if (html.length > MAX_HTML_CHARS || htmlDepth(html) > MAX_HTML_DEPTH) throw new Error("hostile body");
+    promoted = dropPromotions(html);
+  } catch {
+    // Oversized or absurdly nested: keep the words, drop the markup, lose only this body's shape.
+    const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    return text ? `<p>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>` : "";
+  }
+  const cleaned = sanitizeHtml(promoted, {
     allowedTags: ALLOWED_TAGS,
     nonTextTags: DROP_WHOLE,
     allowedAttributes: {
@@ -93,7 +102,8 @@ const BLOCK_TAGS = new Set(["p", "h2", "h3", "h4", "h5", "ul", "ol", "li", "bloc
  * paragraphs are dropped and loose top-level text is wrapped in its own paragraph.
  */
 export function normalizeBlocks(html: string): string {
-  const $ = cheerio.load(html, null, false);
+  let $;
+  try { $ = loadHtml(html, true); } catch { return html; } // already sanitised; skip the tidy-up
   $("p").each((_, el) => {
     const p = $(el);
     if (!p.text().trim() && !p.find("img, video, picture").length) p.remove();
@@ -132,7 +142,8 @@ const TRAILING_CHROME = [
 ];
 
 export function trimTrailingChrome(html: string): string {
-  const $ = cheerio.load(html, null, false);
+  let $;
+  try { $ = loadHtml(html, true); } catch { return html; }
   let blocks = $.root().children().toArray();
   let removed = false;
   while (blocks.length > 1) {

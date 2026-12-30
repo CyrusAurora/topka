@@ -5,6 +5,17 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-30
+
+- **Hostile pages fail their own item, not the worker.** External HTML now enters through one
+  bounded parser door: unpaired surrogates are replaced before parsing (two low surrogates crash
+  parse5 before 8.1.1, GHSA-wp8c-jm64-5g84, and feed JSON can carry them), and documents over
+  8 MB of markup or nested past 512 levels are refused before the recursive parser sees them.
+  A listing that deep fails that source's fetch; an article body that deep keeps its words as
+  plain text. parse5 is overridden to 8.1.1. The domutils and css-what advisories stay open
+  until cheerio releases on their fixed majors (domutils 4 removed `isTag`, which cheerio-select
+  calls); the depth and size bounds above are what keeps those paths unreachable from a page.
+
 ## [1.1.0] - 2026-12-30
 
 Plugins get one package to build on, and Topka's own sources, model providers and alert channels are
@@ -153,7 +164,8 @@ picks up to three items from your own sources, each linked to the original.
 - **Signed releases**: release files and the image carry SLSA Build L3 provenance, GitHub
   attestations and SBOMs (docs/release.md).
 
-[Unreleased]: https://github.com/CyrusAurora/topka/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/CyrusAurora/topka/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/CyrusAurora/topka/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/CyrusAurora/topka/compare/v1.0.3...v1.1.0
 [1.0.3]: https://github.com/CyrusAurora/topka/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/CyrusAurora/topka/compare/v1.0.1...v1.0.2
